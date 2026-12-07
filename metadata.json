@@ -1,0 +1,6 @@
+{
+  "name": "Operix",
+  "description": "Modern Inventory, Product Management, Stock Control, and Accounting ERP System.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
