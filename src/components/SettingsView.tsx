@@ -15,6 +15,7 @@ import { downloadFile } from '../utils/download';
 import { productsToCsv, validateErpBackup } from '../utils/erpLogic';
 
 const CURRENCIES = [
+  { code: 'SAR', symbol: 'SAR ', label: 'SAR — Saudi Riyal' },
   { code: 'USD', symbol: '$', label: 'USD ($) — US Dollar' },
   { code: 'BDT', symbol: '৳', label: 'BDT (৳) — Bangladeshi Taka' },
   { code: 'EUR', symbol: '€', label: 'EUR (€) — Euro' },
@@ -44,7 +45,7 @@ export function SettingsView() {
     e.preventDefault();
     const cur = CURRENCIES.find((c) => c.code === currencyCode) || CURRENCIES[0];
     updateSettings({
-      companyName: companyName.trim() || 'Operix Enterprise',
+      companyName: companyName.trim() || 'Arabian Glory Factory',
       currencyCode: cur.code,
       currencySymbol: cur.symbol,
       showLandingBanner: showBanner,
@@ -53,14 +54,14 @@ export function SettingsView() {
 
   const handleExportJson = () => {
     const json = JSON.stringify(state, null, 2);
-    downloadFile(json, `operix-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-    notify('Full ERP backup exported (JSON)', 'success');
+    downloadFile(json, `arabian-glory-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+    notify('Full factory ERP backup exported (JSON)', 'success');
   };
 
   const handleExportProductsCsv = () => {
     const csv = '\uFEFF' + productsToCsv(state.products);
-    downloadFile(csv, 'operix-products-backup.csv', 'text/csv;charset=utf-8;');
-    notify('Product catalog exported (CSV)', 'success');
+    downloadFile(csv, 'arabian-glory-catalog-backup.csv', 'text/csv;charset=utf-8;');
+    notify('Factory catalog exported (CSV)', 'success');
   };
 
   const handleRestoreJson = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -91,11 +92,11 @@ export function SettingsView() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
-              <Cloud className="w-5 h-5 text-indigo-600" />
-              Firebase Cloud Database & Sync
+              <Cloud className="w-5 h-5 text-teal-700" />
+              Firebase Cloud Database &amp; Sync
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Connect your Google account to sync products, stock logs, invoices, ledger entries, and XLSX backups with Cloud Firestore.
+              Connect your Google account to sync raw materials, molding batches, stock logs, SAR invoices, ledger entries, and XLSX backups with Cloud Firestore.
             </p>
           </div>
           <div
@@ -105,7 +106,7 @@ export function SettingsView() {
                 : cloudStatus === 'error'
                 ? 'border-rose-200 bg-rose-50 text-rose-700'
                 : cloudStatus === 'syncing'
-                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                ? 'border-slate-200 bg-slate-50 text-[#16324f]'
                 : 'border-teal-200 bg-teal-50 text-teal-800'
             }`}
           >
@@ -127,7 +128,7 @@ export function SettingsView() {
             ) : (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Connected & Synced
+                Connected &amp; Synced
               </>
             )}
           </div>
@@ -151,9 +152,9 @@ export function SettingsView() {
                 <button
                   type="button"
                   onClick={() => void pushLocalToCloud()}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" />
+                  <RefreshCw className="w-3.5 h-3.5 text-teal-300" />
                   Push Local Data to Cloud
                 </button>
                 <button
@@ -169,9 +170,9 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-4 h-4 text-teal-300" />
                 Sign in with Google to Sync
               </button>
             )}
@@ -182,17 +183,17 @@ export function SettingsView() {
       <form onSubmit={handleSaveSettings} className="glass-panel rounded-2xl p-6 space-y-5">
         <div>
           <h2 className="font-display font-bold text-lg text-slate-900">
-            Workspace & Localization Settings
+            Factory Workspace &amp; Localization Settings
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Configure your organization profile, currency formatting, and dashboard preferences
+            Configure your factory name, SAR currency formatting, and dashboard preferences
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="set-company" className="block text-xs font-medium text-slate-700 mb-1">
-              Company / Store Name
+              Factory / Company Name
             </label>
             <input
               id="set-company"
@@ -227,7 +228,7 @@ export function SettingsView() {
             type="checkbox"
             checked={showBanner}
             onChange={(e) => setShowBanner(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
           />
           Show Operix corporate hero banner on Dashboard landing page
         </label>
@@ -235,9 +236,9 @@ export function SettingsView() {
         <div className="pt-1">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
           >
-            <Save className="w-4 h-4" />
+            <Save className="w-4 h-4 text-teal-300" />
             Save Preferences
           </button>
         </div>
@@ -247,10 +248,10 @@ export function SettingsView() {
       <div className="glass-panel rounded-2xl p-6 space-y-5">
         <div>
           <h2 className="font-display font-bold text-lg text-slate-900">
-            Data Backup, Export & Restore
+            Data Backup, Export &amp; Restore
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            All data auto-saves in your browser. Export regular JSON or CSV backups for safekeeping.
+            All factory records auto-save locally and sync to Firebase when connected. Export JSON or CSV backups anytime.
           </p>
         </div>
 
@@ -269,13 +270,13 @@ export function SettingsView() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            Export Products CSV
+            Export Catalog CSV
           </button>
         </div>
 
         <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-            <Upload className="w-4 h-4 text-indigo-600" />
+            <Upload className="w-4 h-4 text-teal-700" />
             Restore from JSON Backup
           </div>
           <input
@@ -289,7 +290,7 @@ export function SettingsView() {
 
         <div className="pt-2 border-t border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-slate-500">
-            Need a clean starting point? Reset workspace to sample seed data.
+            Reset workspace back to initial Arabian Glory Factory sample data.
           </div>
           <button
             type="button"
@@ -297,7 +298,7 @@ export function SettingsView() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-medium transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Reset Demo Data
+            Reset Factory Seed Data
           </button>
         </div>
       </div>
@@ -318,7 +319,7 @@ export function SettingsView() {
               Reset Workspace Data?
             </h3>
             <p className="text-sm text-slate-600">
-              This will replace current products, invoices, stock logs, and ledger entries with the initial Operix demo data.
+              This will replace current products, molding batches, invoices, stock logs, and ledger entries with the initial Arabian Glory Factory seed data.
             </p>
             <div className="flex justify-end gap-2.5">
               <button

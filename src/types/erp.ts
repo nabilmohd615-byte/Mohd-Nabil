@@ -1,6 +1,7 @@
 export type NavSection =
   | 'dashboard'
   | 'products'
+  | 'production'
   | 'inventory'
   | 'accounting'
   | 'parties'
@@ -18,18 +19,39 @@ export interface StoredXlsxFile {
   dataBase64: string;
 }
 
+export type ProductType = 'raw_material' | 'finished_good';
+
+export type WeightUnit = 'g' | 'kg';
+
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
 
 export type StockMovementType = 'in' | 'out' | 'adjustment';
+
+export type MovementCategoryTag =
+  | 'grn'
+  | 'production_consume'
+  | 'production_output'
+  | 'dispatch'
+  | 'scrap'
+  | 'adjustment';
+
+export type ShiftType = 'Morning' | 'Night';
+
+export type DispatchStatus = 'pending' | 'dispatched' | 'delivered';
 
 export type PartyType = 'customer' | 'supplier';
 
 export interface Product {
   id: string;
   sku: string;
+  moldNo: string;
   name: string;
+  itemType: ProductType;
   category: string;
+  materialGrade: string;
   brand: string;
+  unitWeight: number;
+  weightUnit: WeightUnit;
   unit: string;
   costPrice: number;
   sellingPrice: number;
@@ -40,9 +62,14 @@ export interface Product {
 
 export interface ProductDraft {
   sku: string;
+  moldNo: string;
   name: string;
+  itemType: ProductType;
   category: string;
+  materialGrade: string;
   brand: string;
+  unitWeight: string;
+  weightUnit: WeightUnit;
   unit: string;
   costPrice: string;
   sellingPrice: string;
@@ -55,7 +82,11 @@ export interface StockMovement {
   productId: string;
   productName: string;
   sku: string;
+  moldNo: string;
   type: StockMovementType;
+  categoryTag: MovementCategoryTag;
+  shift: ShiftType;
+  batchNo: string;
   quantityDelta: number;
   previousStock: number;
   newStock: number;
@@ -65,6 +96,28 @@ export interface StockMovement {
   partyName?: string;
   referenceNote: string;
   timestamp: string;
+}
+
+export interface ProductionBatch {
+  id: string;
+  batchNumber: string;
+  timestamp: string;
+  shift: ShiftType;
+  machineNo: string;
+  operatorName: string;
+  moldNo: string;
+  rawMaterialId: string;
+  rawMaterialName: string;
+  rawMaterialSku: string;
+  rawMaterialUnit: string;
+  rawUsedQty: number;
+  finishedProductId: string;
+  finishedProductName: string;
+  finishedProductSku: string;
+  finishedProductUnit: string;
+  producedQty: number;
+  wastageKg: number;
+  note: string;
 }
 
 export interface Party {
@@ -103,6 +156,7 @@ export interface Invoice {
   paidAmount: number;
   dueAmount: number;
   status: 'paid' | 'partial' | 'unpaid';
+  dispatchStatus: DispatchStatus;
   note: string;
   createdAt: string;
 }
@@ -129,6 +183,7 @@ export interface ErpSettings {
 export interface ErpState {
   products: Product[];
   stockMovements: StockMovement[];
+  productionBatches: ProductionBatch[];
   parties: Party[];
   invoices: Invoice[];
   ledgerEntries: LedgerEntry[];
@@ -137,12 +192,24 @@ export interface ErpState {
 
 export interface DashboardKpis {
   totalProducts: number;
+  finishedGoodsCount: number;
+  finishedGoodsUnits: number;
+  rawMaterialCount: number;
+  rawMaterialKg: number;
+  rawMaterialTons: number;
   totalUnits: number;
   costValuation: number;
   sellingValuation: number;
+  rawMaterialValue: number;
+  finishedGoodsValue: number;
   potentialProfitValue: number;
   lowStockCount: number;
   outOfStockCount: number;
+  todayProductionUnits: number;
+  todayRawConsumedKg: number;
+  todayWastageKg: number;
+  pendingDispatchCount: number;
+  pendingDispatchValue: number;
   todaySales: number;
   todayPurchases: number;
   totalRevenue: number;

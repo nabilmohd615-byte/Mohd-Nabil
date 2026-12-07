@@ -1,11 +1,12 @@
 import {
   BarChart3,
-  BookOpenCheck,
   Boxes,
+  Factory,
   FileSpreadsheet,
   LayoutDashboard,
   Package,
   Settings,
+  Truck,
   Users,
   X,
 } from 'lucide-react';
@@ -21,11 +22,12 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'products', label: 'Products', icon: Package },
-  { id: 'inventory', label: 'Inventory', icon: Boxes },
-  { id: 'accounting', label: 'Accounting & Invoices', icon: BookOpenCheck },
-  { id: 'parties', label: 'Suppliers & Customers', icon: Users },
-  { id: 'reports', label: 'Reports', icon: BarChart3 },
+  { id: 'products', label: 'Products & Raw Materials', icon: Package },
+  { id: 'production', label: 'Production & Molding', icon: Factory },
+  { id: 'inventory', label: 'Inventory & Stock Ledger', icon: Boxes },
+  { id: 'accounting', label: 'Dispatch, Orders & Billing', icon: Truck },
+  { id: 'parties', label: 'Suppliers & Buyers', icon: Users },
+  { id: 'reports', label: 'Reports & Backup', icon: BarChart3 },
   { id: 'settings', label: 'Settings', icon: Settings },
   { id: 'xlsx-vault', label: 'Upload XLSX File', icon: FileSpreadsheet },
 ];
@@ -63,7 +65,11 @@ export function Sidebar({
           const Icon = item.icon;
           const isActive = activeSection === item.id;
           const badgeCount =
-            item.id === 'inventory' && kpis.lowStockCount > 0 ? kpis.lowStockCount : null;
+            item.id === 'inventory' && kpis.lowStockCount > 0
+              ? kpis.lowStockCount
+              : item.id === 'accounting' && kpis.pendingDispatchCount > 0
+                ? kpis.pendingDispatchCount
+                : null;
 
           return (
             <button
@@ -71,26 +77,26 @@ export function Sidebar({
               type="button"
               onClick={() => handleSelect(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 whitespace-nowrap ${
+              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-indigo-600 text-white shadow-[0_4px_14px_rgba(79,70,229,0.28)]'
+                  ? 'bg-[#16324f] text-white shadow-[0_4px_14px_rgba(22,50,79,0.28)]'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
               }`}
             >
-              <span className="flex items-center gap-3 min-w-0">
+              <span className="flex items-center gap-2.5 min-w-0">
                 <Icon
                   className={`w-4 h-4 shrink-0 ${
-                    isActive ? 'text-white' : 'text-slate-400'
+                    isActive ? 'text-teal-300' : 'text-slate-400'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
               </span>
               {badgeCount !== null && (
                 <span
-                  className={`text-[11px] font-mono-num font-semibold px-1.5 py-0.5 rounded-md ${
+                  className={`text-[11px] font-mono-num font-semibold px-1.5 py-0.5 rounded-md shrink-0 ${
                     isActive
                       ? 'bg-white/20 text-white'
-                      : 'bg-amber-500/15 text-amber-700'
+                      : 'bg-amber-500/15 text-amber-800'
                   }`}
                 >
                   {badgeCount}
@@ -102,14 +108,16 @@ export function Sidebar({
       </nav>
 
       <div className="p-4 border-t border-slate-200/70">
-        <div className="glass-surface rounded-xl p-3 text-xs text-slate-600 space-y-1">
-          <div className="flex items-center justify-between font-medium text-slate-800">
-            <span>Catalog Summary</span>
-            <span className="font-mono-num">{kpis.totalProducts} SKUs</span>
+        <div className="glass-surface rounded-xl p-3 text-xs text-slate-600 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 font-medium text-slate-800 whitespace-nowrap">
+            <span>Finished Stock</span>
+            <span className="font-mono-num">{kpis.finishedGoodsUnits.toLocaleString()} Units</span>
           </div>
-          <div className="flex items-center justify-between text-slate-500">
-            <span>Total Units</span>
-            <span className="font-mono-num">{kpis.totalUnits}</span>
+          <div className="flex items-center justify-between gap-2 text-slate-500 whitespace-nowrap">
+            <span>Raw Polymer</span>
+            <span className="font-mono-num">
+              {kpis.rawMaterialKg.toLocaleString()} Kg ({kpis.rawMaterialTons}T)
+            </span>
           </div>
         </div>
       </div>
@@ -118,7 +126,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 glass-sidebar sticky top-0 h-screen z-20 no-print">
+      <aside className="hidden lg:flex lg:flex-col lg:w-[272px] lg:shrink-0 glass-sidebar sticky top-0 h-screen z-20 no-print">
         {navContent}
       </aside>
 

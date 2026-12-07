@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { PackagePlus, X } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
+import type { ShiftType } from '../types/erp';
 import { formatCurrency } from '../utils/erpLogic';
 
 export function QuickRestockModal() {
@@ -15,19 +16,27 @@ export function QuickRestockModal() {
   const product = state.products.find((p) => p.id === quickRestockProductId) ?? null;
   const suppliers = state.parties.filter((p) => p.type === 'supplier');
 
-  const [qty, setQty] = useState('15');
+  const [qty, setQty] = useState('100');
   const [unitCost, setUnitCost] = useState('');
   const [supplierId, setSupplierId] = useState('');
-  const [note, setNote] = useState('Quick restock from low stock alert');
+  const [shift, setShift] = useState<ShiftType>('Morning');
+  const [batchNo, setBatchNo] = useState('');
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (product) {
-      const suggested = Math.max(10, product.reorderLevel * 2 - product.currentStock);
+      const suggested = Math.max(25, product.reorderLevel * 2 - product.currentStock);
       setQty(String(suggested));
       setUnitCost(String(product.costPrice));
       setSupplierId(suppliers[0]?.id || '');
-      setNote(`Restock ${product.sku}`);
+      setShift('Morning');
+      setBatchNo(`GRN-${Date.now().toString().slice(-4)}`);
+      setNote(
+        product.itemType === 'raw_material'
+          ? `Raw Material GRN Inward (${product.sku})`
+          : `Urgent Replenishment (${product.sku})`
+      );
       setError('');
     }
   }, [product, suppliers.length]);
@@ -49,9 +58,12 @@ export function QuickRestockModal() {
       recordStockMovement({
         productId: product.id,
         type: 'in',
+        categoryTag: product.itemType === 'raw_material' ? 'grn' : 'production_output',
+        shift,
+        batchNo: batchNo.trim(),
         quantityDelta: numQty,
         unitCost: numCost,
-        partyId: supplierId || undefined,
+        partyId: product.itemType === 'raw_material' && supplierId ? supplierId : undefined,
         referenceNote: note,
       });
       setQuickRestockProductId(null);
@@ -85,10 +97,10 @@ export function QuickRestockModal() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80">
               <div>
                 <h2 id="quick-restock-title" className="font-display font-bold text-base text-slate-900">
-                  Restock Product
+                  {product.itemType === 'raw_material' ? 'Raw Material GRN Inward' : 'Quick Restock / Replenish'}
                 </h2>
                 <p className="text-xs text-slate-500 truncate mt-0.5">
-                  {product.name} · Current: {product.currentStock} {product.unit}
+                  {product.name} · On hand: {product.currentStock} {product.unit}
                 </p>
               </div>
               <button
@@ -111,13 +123,13 @@ export function QuickRestockModal() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="restock-qty" className="block text-xs font-medium text-slate-700 mb-1">
-                    Restock Quantity ({product.unit})
+                    Quantity ({product.unit})
                   </label>
                   <input
                     id="restock-qty"
                     type="number"
-                    min="1"
-                    step="1"
+                    min="0.01"
+                    step="any"
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
@@ -125,7 +137,7 @@ export function QuickRestockModal() {
                 </div>
                 <div>
                   <label htmlFor="restock-cost" className="block text-xs font-medium text-slate-700 mb-1">
-                    Unit Cost ({state.settings.currencySymbol})
+                    Unit Cost ({state.settings.currencySymbol.trim()})
                   </label>
                   <input
                     id="restock-cost"
@@ -139,24 +151,55 @@ export function QuickRestockModal() {
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="restock-supplier" className="block text-xs font-medium text-slate-700 mb-1">
-                  Supplier (optional — records payable)
-                </label>
-                <select
-                  id="restock-supplier"
-                  value={supplierId}
-                  onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
-                >
-                  <option value="">Direct Cash / No Supplier Ledger</option>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="restock-shift" className="block text-xs font-medium text-slate-700 mb-1">
+                    Shift
+                  </label>
+                  <select
+                    id="restock-shift"
+                    value={shift}
+                    onChange={(e) => setShift(e.target.value as ShiftType)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white"
+                  >
+                    <option value="Morning">Morning</option>
+                    <option value="Night">Night</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="restock-batch" className="block text-xs font-medium text-slate-700 mb-1">
+                    GRN / Batch No
+                  </label>
+                  <input
+                    id="restock-batch"
+                    type="text"
+                    value={batchNo}
+                    onChange={(e) => setBatchNo(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-mono-num"
+                  />
+                </div>
               </div>
+
+              {product.itemType === 'raw_material' && (
+                <div>
+                  <label htmlFor="restock-supplier" className="block text-xs font-medium text-slate-700 mb-1">
+                    Supplier (records payable)
+                  </label>
+                  <select
+                    id="restock-supplier"
+                    value={supplierId}
+                    onChange={(e) => setSupplierId(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600"
+                  >
+                    <option value="">Direct Purchase / No Supplier Ledger</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="restock-note" className="block text-xs font-medium text-slate-700 mb-1">
@@ -172,7 +215,7 @@ export function QuickRestockModal() {
               </div>
 
               <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-teal-50/70 border border-teal-200/70 text-xs text-teal-900">
-                <span>Total Purchase Value</span>
+                <span>Total Value</span>
                 <strong className="font-mono-num">
                   {formatCurrency((Number(qty) || 0) * (Number(unitCost) || 0), state.settings.currencySymbol)}
                 </strong>
@@ -191,7 +234,7 @@ export function QuickRestockModal() {
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium shadow-sm transition-colors cursor-pointer"
                 >
                   <PackagePlus className="w-4 h-4" />
-                  Confirm Restock
+                  Confirm Stock Entry
                 </button>
               </div>
             </form>

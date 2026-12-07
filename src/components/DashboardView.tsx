@@ -2,16 +2,15 @@ import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
-  ArrowDownLeft,
-  ArrowUpRight,
   Boxes,
   ChevronDown,
   DollarSign,
   EyeOff,
-  FilePlus2,
+  Factory,
+  Layers,
   Package,
   PackagePlus,
-  TrendingUp,
+  Truck,
 } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
 import {
@@ -32,8 +31,7 @@ export function DashboardView() {
   } = useErp();
 
   const [chartDays, setChartDays] = useState<7 | 14>(7);
-  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
-  const [hoveredStockIdx, setHoveredStockIdx] = useState<number | null>(null);
+  const [hoveredProdIdx, setHoveredProdIdx] = useState<number | null>(null);
   const [bannerImgError, setBannerImgError] = useState(false);
 
   const sym = state.settings.currencySymbol;
@@ -51,133 +49,145 @@ export function DashboardView() {
     [state.products]
   );
 
-  const maxFinancialVal = useMemo(() => {
+  const maxProdChartVal = useMemo(() => {
     let max = 100;
     for (const d of activitySeries) {
-      if (d.sales > max) max = d.sales;
-      if (d.purchases > max) max = d.purchases;
+      if (d.productionUnits > max) max = d.productionUnits;
+      if (d.rawConsumedKg > max) max = d.rawConsumedKg;
     }
     return max * 1.15;
   }, [activitySeries]);
 
-  const maxStockUnits = useMemo(() => {
-    let max = 10;
-    for (const d of activitySeries) {
-      if (d.stockInUnits > max) max = d.stockInUnits;
-      if (d.stockOutUnits > max) max = d.stockOutUnits;
+  const categoryStockBreakdown = useMemo(() => {
+    const map = new Map<
+      string,
+      { category: string; itemType: 'raw_material' | 'finished_good'; costVal: number; skus: number }
+    >();
+    for (const p of state.products) {
+      const val = Math.max(0, p.currentStock) * p.costPrice;
+      const cur = map.get(p.category) || {
+        category: p.category,
+        itemType: p.itemType,
+        costVal: 0,
+        skus: 0,
+      };
+      cur.costVal += val;
+      cur.skus += 1;
+      map.set(p.category, cur);
     }
-    return max * 1.15;
-  }, [activitySeries]);
+    return Array.from(map.values()).sort((a, b) => b.costVal - a.costVal);
+  }, [state.products]);
+
+  const totalCostValSafe = Math.max(1, kpis.costValuation);
+  const rawSharePct = Math.round((kpis.rawMaterialValue / totalCostValSafe) * 100);
+  const finishedSharePct = Math.max(0, 100 - rawSharePct);
 
   const kpiCards = [
     {
-      label: 'Total Products',
-      value: String(kpis.totalProducts),
-      sub: `${kpis.totalUnits.toLocaleString()} total units in stock`,
+      label: 'Total Finished Goods Stock',
+      value: `${kpis.finishedGoodsUnits.toLocaleString()} Units`,
+      sub: `${kpis.finishedGoodsCount} molded SKUs · Cost ${formatCurrency(kpis.finishedGoodsValue, sym)}`,
       icon: Package,
-      accent: 'text-indigo-600 bg-indigo-50',
+      accent: 'text-[#16324f] bg-slate-100',
       onClick: () => setActiveSection('products'),
     },
     {
-      label: 'Inventory Valuation',
-      value: formatCurrency(kpis.costValuation, sym),
-      sub: `Selling Value: ${formatCurrency(kpis.sellingValuation, sym)}`,
-      icon: Boxes,
-      accent: 'text-slate-700 bg-slate-100',
-      onClick: () => setActiveSection('reports'),
+      label: 'Raw Materials Stock',
+      value: `${kpis.rawMaterialKg.toLocaleString()} Kg`,
+      sub: `${kpis.rawMaterialTons} Tons across ${kpis.rawMaterialCount} resins & additives`,
+      icon: Layers,
+      accent: 'text-teal-700 bg-teal-50',
+      onClick: () => setActiveSection('products'),
+    },
+    {
+      label: "Today's Production Output",
+      value: `${kpis.todayProductionUnits.toLocaleString()} Units`,
+      sub: `Consumed ${kpis.todayRawConsumedKg} Kg · Scrap ${kpis.todayWastageKg} Kg`,
+      icon: Factory,
+      accent: 'text-[#16324f] bg-slate-100',
+      onClick: () => setActiveSection('production'),
     },
     {
       label: 'Low Stock Alerts',
       value: String(kpis.lowStockCount),
       sub:
         kpis.outOfStockCount > 0
-          ? `${kpis.outOfStockCount} out of stock · Needs restock`
+          ? `${kpis.outOfStockCount} out of stock · Urgent replenishment`
           : kpis.lowStockCount > 0
-            ? 'Items at or below reorder level'
-            : 'All items healthy above threshold',
+            ? 'Granules / finished items below threshold'
+            : 'All stock above reorder level',
       icon: AlertTriangle,
       accent:
         kpis.lowStockCount > 0
-          ? 'text-amber-600 bg-amber-50'
-          : 'text-teal-600 bg-teal-50',
+          ? 'text-amber-700 bg-amber-50'
+          : 'text-teal-700 bg-teal-50',
       onClick: () => setActiveSection('inventory'),
     },
     {
-      label: "Today's Sales",
-      value: formatCurrency(kpis.todaySales, sym),
-      sub: `Total invoiced revenue: ${formatCurrency(kpis.totalRevenue, sym)}`,
-      icon: ArrowUpRight,
-      accent: 'text-teal-600 bg-teal-50',
+      label: 'Pending Orders / Dispatch',
+      value: String(kpis.pendingDispatchCount),
+      sub: `Queued dispatch value: ${formatCurrency(kpis.pendingDispatchValue, sym)}`,
+      icon: Truck,
+      accent: 'text-amber-700 bg-amber-50',
       onClick: () => setActiveSection('accounting'),
     },
     {
-      label: "Today's Purchases",
-      value: formatCurrency(kpis.todayPurchases, sym),
-      sub: `Payables due: ${formatCurrency(kpis.totalPayables, sym)}`,
-      icon: ArrowDownLeft,
-      accent: 'text-indigo-600 bg-indigo-50',
-      onClick: () => setActiveSection('parties'),
-    },
-    {
-      label: 'Net Profit & Balance',
-      value: formatCurrency(kpis.grossProfit, sym),
-      sub: `${kpis.grossMarginPercent}% gross margin · Net ${formatCurrency(kpis.netBalance, sym)}`,
-      icon: TrendingUp,
-      accent:
-        kpis.grossProfit >= 0
-          ? 'text-teal-600 bg-teal-50'
-          : 'text-rose-600 bg-rose-50',
+      label: 'Total Inventory Value (SAR)',
+      value: formatCurrency(kpis.costValuation, sym),
+      sub: `Selling Valuation: ${formatCurrency(kpis.sellingValuation, sym)}`,
+      icon: Boxes,
+      accent: 'text-teal-700 bg-teal-50',
       onClick: () => setActiveSection('reports'),
     },
   ];
 
   return (
     <div className="space-y-6">
-      {/* 1st Landing Page Corporate Banner */}
+      {/* 1st Landing Page Corporate Hero Banner */}
       {state.settings.showLandingBanner ? (
         <motion.section
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          aria-label="Operix Overview Banner"
+          aria-label="Arabian Glory Factory Overview Banner"
           className="glass-panel rounded-2xl overflow-hidden relative"
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
             <div className="lg:col-span-6 p-6 sm:p-7 flex flex-col justify-between gap-5 relative z-10">
               <div className="space-y-2">
-                <p className="text-xs font-medium text-indigo-700 tracking-wide">
-                  {state.settings.companyName} · Enterprise Operations
+                <p className="text-xs font-semibold text-teal-700 tracking-wide">
+                  {state.settings.companyName} · Plastic Manufacturing ERP
                 </p>
                 <h2 className="font-display font-bold text-2xl sm:text-3xl tracking-tight text-slate-900 text-balance">
-                  Inventory, Stock Control & Accounting in One Platform
+                  Raw Polymer to Molded Dispatch — Live Factory Control
                 </h2>
                 <p className="text-sm text-slate-600 max-w-xl leading-relaxed">
-                  Track product margins, log instant stock movements, issue invoices with automatic stock deduction, and settle customer & supplier ledgers.
+                  Track HDPE &amp; PP granules, log shift molding batches with automatic scrap tracking, monitor mold stock, and issue SAR delivery notes &amp; buyer ledgers.
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setActiveSection('accounting')}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors whitespace-nowrap cursor-pointer"
+                  onClick={() => setActiveSection('production')}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-sm transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <FilePlus2 className="w-4 h-4" />
-                  Create Invoice
+                  <Factory className="w-4 h-4 text-teal-300" />
+                  Log Production Batch
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveSection('inventory')}
+                  onClick={() => setActiveSection('accounting')}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/90 hover:bg-white border border-slate-200 text-slate-800 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
                 >
-                  <Boxes className="w-4 h-4 text-teal-600" />
-                  Stock In / Out
+                  <Truck className="w-4 h-4 text-teal-600" />
+                  Create Delivery Note
                 </button>
                 <button
                   type="button"
                   onClick={() => updateSettings({ showLandingBanner: false })}
                   aria-label="Hide landing banner"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100/70 transition-colors ml-auto"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 hover:bg-slate-100/70 transition-colors ml-auto cursor-pointer"
                 >
                   <EyeOff className="w-3.5 h-3.5" />
                   Hide Banner
@@ -185,19 +195,19 @@ export function DashboardView() {
               </div>
             </div>
 
-            <div className="lg:col-span-6 relative min-h-[190px] sm:min-h-[220px] bg-gradient-to-br from-slate-100 to-rose-50/40 overflow-hidden border-t lg:border-t-0 lg:border-l border-slate-200/70">
+            <div className="lg:col-span-6 relative min-h-[190px] sm:min-h-[220px] bg-gradient-to-br from-slate-100 to-teal-50/40 overflow-hidden border-t lg:border-t-0 lg:border-l border-slate-200/70">
               {!bannerImgError ? (
                 <img
                   src={OPERIX_BANNER_SRC}
-                  alt="Operix Corporate Banner — One Platform, Endless Possibilities"
+                  alt="Operix Corporate Banner — Arabian Glory Factory"
                   referrerPolicy="no-referrer"
                   onError={() => setBannerImgError(true)}
                   className="w-full h-full object-cover object-center"
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center p-6 text-center">
-                  <div className="font-display font-bold text-2xl text-[#7f1d3a]">
-                    OPERIX ENTERPRISE
+                  <div className="font-display font-bold text-2xl text-[#16324f]">
+                    OPERIX · ARABIAN GLORY FACTORY
                   </div>
                 </div>
               )}
@@ -210,7 +220,7 @@ export function DashboardView() {
           <button
             type="button"
             onClick={() => updateSettings({ showLandingBanner: true })}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-surface text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-surface text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
           >
             <ChevronDown className="w-3.5 h-3.5" />
             Show Operix Banner
@@ -218,8 +228,8 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* KPI Summary Grid */}
-      <section aria-label="Key Performance Indicators" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      {/* 6 Factory KPI Summary Cards */}
+      <section aria-label="Factory Key Performance Indicators" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
         {kpiCards.map((card, index) => {
           const Icon = card.icon;
           return (
@@ -251,17 +261,17 @@ export function DashboardView() {
         })}
       </section>
 
-      {/* Interactive Charts Row */}
+      {/* Factory Visual Charts Row */}
       <section className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-        {/* Sales vs. Purchases Chart */}
+        {/* Daily Plastic Production vs. Raw Material Consumption */}
         <div className="glass-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
               <h3 className="font-display font-semibold text-base text-slate-900">
-                Sales vs. Purchases
+                Daily Plastic Production vs. Raw Material Consumption
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Daily invoiced sales compared with stock purchase costs
+                Finished units molded alongside polymer granules consumed (Kg)
               </p>
             </div>
             <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl">
@@ -270,7 +280,7 @@ export function DashboardView() {
                   key={days}
                   type="button"
                   onClick={() => setChartDays(days)}
-                  className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                     chartDays === days
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -284,111 +294,33 @@ export function DashboardView() {
 
           <div className="relative h-56 flex items-end gap-2 pt-6 pb-2 border-b border-slate-200/80">
             {activitySeries.map((day, idx) => {
-              const salesH = Math.max(4, Math.round((day.sales / maxFinancialVal) * 100));
-              const purchH = Math.max(4, Math.round((day.purchases / maxFinancialVal) * 100));
-              const isHovered = hoveredBarIdx === idx;
+              const prodH = Math.max(4, Math.round((day.productionUnits / maxProdChartVal) * 100));
+              const rawH = Math.max(4, Math.round((day.rawConsumedKg / maxProdChartVal) * 100));
+              const isHovered = hoveredProdIdx === idx;
               return (
                 <div
                   key={day.dateKey}
-                  onMouseEnter={() => setHoveredBarIdx(idx)}
-                  onMouseLeave={() => setHoveredBarIdx(null)}
+                  onMouseEnter={() => setHoveredProdIdx(idx)}
+                  onMouseLeave={() => setHoveredProdIdx(null)}
                   className="flex-1 h-full flex flex-col justify-end items-center relative group"
                 >
                   {isHovered && (
                     <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-mono-num whitespace-nowrap shadow-lg pointer-events-none">
                       <div>{day.label}</div>
-                      <div className="text-indigo-300">Sales: {formatCurrency(day.sales, sym)}</div>
-                      <div className="text-teal-300">Purch: {formatCurrency(day.purchases, sym)}</div>
+                      <div className="text-sky-300">Molded: {day.productionUnits} units</div>
+                      <div className="text-teal-300">Raw Used: {day.rawConsumedKg} Kg</div>
+                      <div className="text-amber-300">Scrap: {day.wastageKg} Kg</div>
                     </div>
                   )}
                   <div className="w-full h-full flex items-end justify-center gap-1 px-0.5">
                     <div
-                      style={{ height: `${day.sales > 0 ? salesH : 2}%` }}
-                      className="w-1/2 max-w-[18px] rounded-t-md bg-indigo-600/90 group-hover:bg-indigo-600 transition-all duration-200"
+                      style={{ height: `${day.productionUnits > 0 ? prodH : 2}%` }}
+                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#16324f]/90 group-hover:bg-[#16324f] transition-all duration-200"
                     />
                     <div
-                      style={{ height: `${day.purchases > 0 ? purchH : 2}%` }}
-                      className="w-1/2 max-w-[18px] rounded-t-md bg-teal-500/85 group-hover:bg-teal-500 transition-all duration-200"
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center justify-between gap-2 pt-2 text-[11px] text-slate-500 font-mono-num overflow-hidden">
-            {activitySeries.map((day, idx) => (
-              <span
-                key={day.dateKey}
-                className={`flex-1 text-center truncate ${
-                  chartDays === 14 && idx % 2 === 1 ? 'hidden sm:inline' : ''
-                }`}
-              >
-                {day.label}
-              </span>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-5 mt-4 text-xs text-slate-600">
-            <span className="inline-flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600" />
-              Sales Revenue
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-xs bg-teal-500" />
-              Purchases (Stock In)
-            </span>
-          </div>
-        </div>
-
-        {/* Stock Movement Volume Chart */}
-        <div className="glass-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <div>
-              <h3 className="font-display font-semibold text-base text-slate-900">
-                Stock Movement Volume
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Units received vs. units dispatched per day
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveSection('inventory')}
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
-            >
-              Open Audit Log →
-            </button>
-          </div>
-
-          <div className="relative h-56 flex items-end gap-2 pt-6 pb-2 border-b border-slate-200/80">
-            {activitySeries.map((day, idx) => {
-              const inH = Math.max(4, Math.round((day.stockInUnits / maxStockUnits) * 100));
-              const outH = Math.max(4, Math.round((day.stockOutUnits / maxStockUnits) * 100));
-              const isHovered = hoveredStockIdx === idx;
-              return (
-                <div
-                  key={day.dateKey}
-                  onMouseEnter={() => setHoveredStockIdx(idx)}
-                  onMouseLeave={() => setHoveredStockIdx(null)}
-                  className="flex-1 h-full flex flex-col justify-end items-center relative group"
-                >
-                  {isHovered && (
-                    <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-mono-num whitespace-nowrap shadow-lg pointer-events-none">
-                      <div>{day.label}</div>
-                      <div className="text-teal-300">In: +{day.stockInUnits} units</div>
-                      <div className="text-rose-300">Out: -{day.stockOutUnits} units</div>
-                    </div>
-                  )}
-                  <div className="w-full h-full flex items-end justify-center gap-1 px-0.5">
-                    <div
-                      style={{ height: `${day.stockInUnits > 0 ? inH : 2}%` }}
+                      style={{ height: `${day.rawConsumedKg > 0 ? rawH : 2}%` }}
                       className="w-1/2 max-w-[18px] rounded-t-md bg-teal-600/85 group-hover:bg-teal-600 transition-all duration-200"
                     />
-                    <div
-                      style={{ height: `${day.stockOutUnits > 0 ? outH : 2}%` }}
-                      className="w-1/2 max-w-[18px] rounded-t-md bg-[#7f1d3a]/80 group-hover:bg-[#7f1d3a] transition-all duration-200"
-                    />
                   </div>
                 </div>
               );
@@ -410,51 +342,124 @@ export function DashboardView() {
 
           <div className="flex items-center gap-5 mt-4 text-xs text-slate-600">
             <span className="inline-flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-xs bg-teal-600" />
-              Stock In (Units)
+              <span className="w-2.5 h-2.5 rounded-xs bg-[#16324f]" />
+              Finished Output (Units)
             </span>
             <span className="inline-flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#7f1d3a]" />
-              Stock Out (Units)
+              <span className="w-2.5 h-2.5 rounded-xs bg-teal-600" />
+              Raw Polymer Consumed (Kg)
             </span>
           </div>
         </div>
-      </section>
 
-      {/* Low Stock Alert Table + Recent Accounting Snapshot */}
-      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <div className="xl:col-span-8 glass-panel rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
+        {/* Stock Breakdown by Category: Raw Materials vs. Finished Goods */}
+        <div className="glass-panel rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-display font-semibold text-base text-slate-900">
-                Low Stock Alerts & One-Click Restock
+                Stock Breakdown by Category
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Items at or below their configured reorder threshold
+                Raw Materials vs. Finished Plastic Goods inventory valuation (SAR)
               </p>
             </div>
             <button
               type="button"
               onClick={() => setActiveSection('products')}
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-800"
+              className="text-xs font-medium text-teal-700 hover:text-teal-900 transition-colors cursor-pointer"
             >
-              View All Products →
+              Open Catalog →
+            </button>
+          </div>
+
+          {/* Stacked Split Bar */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-teal-800 font-mono-num">
+                Raw Materials ({rawSharePct}%) · {formatCurrency(kpis.rawMaterialValue, sym)}
+              </span>
+              <span className="font-medium text-[#16324f] font-mono-num">
+                Finished Goods ({finishedSharePct}%) · {formatCurrency(kpis.finishedGoodsValue, sym)}
+              </span>
+            </div>
+            <div className="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              <div
+                style={{ width: `${rawSharePct}%` }}
+                className="h-full bg-teal-600 transition-all duration-300"
+              />
+              <div
+                style={{ width: `${finishedSharePct}%` }}
+                className="h-full bg-[#16324f] transition-all duration-300"
+              />
+            </div>
+          </div>
+
+          {/* Category Bars */}
+          <div className="space-y-3">
+            {categoryStockBreakdown.slice(0, 6).map((cat) => {
+              const pct = Math.max(4, Math.round((cat.costVal / totalCostValSafe) * 100));
+              return (
+                <div key={cat.category} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-800 font-medium truncate">
+                      {cat.category}{' '}
+                      <span className="text-slate-400 font-normal">
+                        · {cat.itemType === 'raw_material' ? 'Raw Material' : 'Finished Good'} ({cat.skus})
+                      </span>
+                    </span>
+                    <span className="font-mono-num font-semibold text-slate-900 shrink-0 ml-2">
+                      {formatCurrency(cat.costVal, sym)}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      style={{ width: `${pct}%` }}
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        cat.itemType === 'raw_material' ? 'bg-teal-600' : 'bg-[#16324f]'
+                      }`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Urgent Low-Stock Alerts + Factory Ledger Snapshot */}
+      <section className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <div className="xl:col-span-8 glass-panel rounded-2xl overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display font-semibold text-base text-slate-900">
+                Urgent Low-Stock Alerts
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                HDPE/PP granules, additives, and fast-moving molded items below reorder threshold
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveSection('products')}
+              className="text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
+            >
+              View All Items →
             </button>
           </div>
 
           {lowStockItems.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">
-              All products are currently stocked above their reorder levels.
+              All raw materials and finished goods are stocked above minimum reorder levels.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                    <th className="text-left font-medium px-6 py-3">Product</th>
-                    <th className="text-left font-medium px-4 py-3">Category</th>
-                    <th className="text-right font-medium px-4 py-3">Stock</th>
-                    <th className="text-right font-medium px-4 py-3">Reorder</th>
+                    <th className="text-left font-medium px-6 py-3">Item · SKU / Mold</th>
+                    <th className="text-left font-medium px-4 py-3">Type</th>
+                    <th className="text-right font-medium px-4 py-3">On Hand</th>
+                    <th className="text-right font-medium px-4 py-3">Min Level</th>
                     <th className="text-left font-medium px-4 py-3">Status</th>
                     <th className="text-right font-medium px-6 py-3">Action</th>
                   </tr>
@@ -467,10 +472,13 @@ export function DashboardView() {
                         <td className="px-6 py-3">
                           <div className="font-medium text-slate-900">{product.name}</div>
                           <div className="text-xs text-slate-500 font-mono-num">
-                            {product.sku} · {product.brand}
+                            {product.sku}
+                            {product.moldNo ? ` · ${product.moldNo}` : ''} · {product.materialGrade}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-slate-600">{product.category}</td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          {product.itemType === 'raw_material' ? 'Raw Material' : 'Finished Good'}
+                        </td>
                         <td className="px-4 py-3 text-right font-mono-num font-semibold text-slate-900">
                           {product.currentStock} {product.unit}
                         </td>
@@ -494,7 +502,7 @@ export function DashboardView() {
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
                           >
                             <PackagePlus className="w-3.5 h-3.5" />
-                            Restock
+                            {product.itemType === 'raw_material' ? 'GRN In' : 'Restock'}
                           </button>
                         </td>
                       </tr>
@@ -506,22 +514,22 @@ export function DashboardView() {
           )}
         </div>
 
-        {/* Ledger & Cash Snapshot */}
+        {/* Factory Accounting & Margin Snapshot */}
         <div className="xl:col-span-4 glass-panel rounded-2xl p-6 flex flex-col justify-between gap-5">
           <div>
             <div className="flex items-center justify-between">
               <h3 className="font-display font-semibold text-base text-slate-900">
-                Ledger & P&L Summary
+                Factory Ledger &amp; SAR P&amp;L
               </h3>
               <DollarSign className="w-4 h-4 text-slate-400" />
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Receivables (Paona) & Payables (Dena)
+              Buyer Receivables &amp; Resin Supplier Payables
             </p>
 
             <div className="mt-5 space-y-3.5">
               <div className="flex items-center justify-between py-2 border-b border-slate-200/70 text-sm">
-                <span className="text-slate-600">Customer Receivables</span>
+                <span className="text-slate-600">Buyer Receivables</span>
                 <span className="font-mono-num font-semibold text-teal-700">
                   {formatCurrency(kpis.totalReceivables, sym)}
                 </span>
@@ -533,14 +541,14 @@ export function DashboardView() {
                 </span>
               </div>
               <div className="flex items-center justify-between py-2 border-b border-slate-200/70 text-sm">
-                <span className="text-slate-600">Total Cost of Goods Sold</span>
+                <span className="text-slate-600">Dispatch Revenue</span>
                 <span className="font-mono-num font-medium text-slate-800">
-                  {formatCurrency(kpis.totalCostOfGoodsSold, sym)}
+                  {formatCurrency(kpis.totalRevenue, sym)}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2 text-sm">
                 <span className="font-medium text-slate-900">Gross Profit ({kpis.grossMarginPercent}%)</span>
-                <span className="font-mono-num font-bold text-indigo-700">
+                <span className="font-mono-num font-bold text-[#16324f]">
                   {formatCurrency(kpis.grossProfit, sym)}
                 </span>
               </div>
@@ -558,9 +566,9 @@ export function DashboardView() {
             <button
               type="button"
               onClick={() => setActiveSection('accounting')}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-medium text-white transition-colors cursor-pointer"
+              className="flex-1 py-2.5 px-3 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-xs font-medium text-white transition-colors cursor-pointer"
             >
-              New Invoice
+              Delivery Note
             </button>
           </div>
         </div>

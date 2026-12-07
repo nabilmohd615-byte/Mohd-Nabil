@@ -58,7 +58,7 @@ service cloud.firestore {
       && isValidId(data.ownerId)
       && isValidString(data.companyName, 1, 120)
       && isValidString(data.currencySymbol, 1, 6)
-      && data.currencyCode in ['USD', 'BDT', 'EUR', 'GBP']
+      && data.currencyCode in ['SAR', 'USD', 'BDT', 'EUR', 'GBP']
       && data.showLandingBanner is bool
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
@@ -66,21 +66,28 @@ service cloud.firestore {
 
     function isValidProduct(data, userId) {
       return data.keys().hasAll([
-        'ownerId', 'sku', 'name', 'category', 'brand', 'unit',
+        'ownerId', 'sku', 'moldNo', 'name', 'itemType', 'category',
+        'materialGrade', 'brand', 'unitWeight', 'weightUnit', 'unit',
         'costPrice', 'sellingPrice', 'currentStock', 'reorderLevel',
         'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
-        'ownerId', 'sku', 'name', 'category', 'brand', 'unit',
+        'ownerId', 'sku', 'moldNo', 'name', 'itemType', 'category',
+        'materialGrade', 'brand', 'unitWeight', 'weightUnit', 'unit',
         'costPrice', 'sellingPrice', 'currentStock', 'reorderLevel',
         'createdAt', 'updatedAt'
       ])
       && data.ownerId == userId
       && isValidId(data.ownerId)
       && isValidString(data.sku, 1, 64)
+      && isValidString(data.moldNo, 0, 64)
       && isValidString(data.name, 1, 160)
+      && data.itemType in ['raw_material', 'finished_good']
       && isValidString(data.category, 1, 80)
+      && isValidString(data.materialGrade, 0, 120)
       && isValidString(data.brand, 1, 80)
+      && isNonNegNum(data.unitWeight)
+      && data.weightUnit in ['g', 'kg']
       && isValidString(data.unit, 1, 24)
       && isNonNegNum(data.costPrice)
       && isNonNegNum(data.sellingPrice)
@@ -92,22 +99,26 @@ service cloud.firestore {
 
     function isValidStockMovement(data, userId) {
       return data.keys().hasAll([
-        'ownerId', 'productId', 'productName', 'sku', 'type',
-        'quantityDelta', 'previousStock', 'newStock', 'unitCost',
-        'totalValue', 'referenceNote', 'timestamp', 'createdAt'
+        'ownerId', 'productId', 'productName', 'sku', 'moldNo', 'type',
+        'categoryTag', 'shift', 'batchNo', 'quantityDelta', 'previousStock',
+        'newStock', 'unitCost', 'totalValue', 'referenceNote', 'timestamp', 'createdAt'
       ])
       && data.keys().hasOnly([
-        'ownerId', 'productId', 'productName', 'sku', 'type',
-        'quantityDelta', 'previousStock', 'newStock', 'unitCost',
-        'totalValue', 'partyId', 'partyName', 'referenceNote',
-        'timestamp', 'createdAt'
+        'ownerId', 'productId', 'productName', 'sku', 'moldNo', 'type',
+        'categoryTag', 'shift', 'batchNo', 'quantityDelta', 'previousStock',
+        'newStock', 'unitCost', 'totalValue', 'partyId', 'partyName',
+        'referenceNote', 'timestamp', 'createdAt'
       ])
       && data.ownerId == userId
       && isValidId(data.ownerId)
       && isValidId(data.productId)
       && isValidString(data.productName, 1, 160)
       && isValidString(data.sku, 1, 64)
+      && isValidString(data.moldNo, 0, 64)
       && data.type in ['in', 'out', 'adjustment']
+      && data.categoryTag in ['grn', 'production_consume', 'production_output', 'dispatch', 'scrap', 'adjustment']
+      && data.shift in ['Morning', 'Night']
+      && isValidString(data.batchNo, 0, 64)
       && isNum(data.quantityDelta) && data.quantityDelta != 0
       && isNonNegNum(data.previousStock)
       && isNonNegNum(data.newStock)
@@ -117,6 +128,42 @@ service cloud.firestore {
       && (!('partyName' in data) || isValidString(data.partyName, 0, 160))
       && isValidString(data.referenceNote, 0, 300)
       && isValidString(data.timestamp, 1, 64)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidProductionBatch(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'batchNumber', 'timestamp', 'shift', 'machineNo', 'operatorName',
+        'moldNo', 'rawMaterialId', 'rawMaterialName', 'rawMaterialSku', 'rawMaterialUnit',
+        'rawUsedQty', 'finishedProductId', 'finishedProductName', 'finishedProductSku',
+        'finishedProductUnit', 'producedQty', 'wastageKg', 'note', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'batchNumber', 'timestamp', 'shift', 'machineNo', 'operatorName',
+        'moldNo', 'rawMaterialId', 'rawMaterialName', 'rawMaterialSku', 'rawMaterialUnit',
+        'rawUsedQty', 'finishedProductId', 'finishedProductName', 'finishedProductSku',
+        'finishedProductUnit', 'producedQty', 'wastageKg', 'note', 'createdAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && isValidString(data.batchNumber, 1, 64)
+      && isValidString(data.timestamp, 1, 64)
+      && data.shift in ['Morning', 'Night']
+      && isValidString(data.machineNo, 1, 64)
+      && isValidString(data.operatorName, 1, 100)
+      && isValidString(data.moldNo, 0, 64)
+      && isValidId(data.rawMaterialId)
+      && isValidString(data.rawMaterialName, 1, 160)
+      && isValidString(data.rawMaterialSku, 1, 64)
+      && isValidString(data.rawMaterialUnit, 1, 24)
+      && isNonNegNum(data.rawUsedQty) && data.rawUsedQty > 0
+      && isValidId(data.finishedProductId)
+      && isValidString(data.finishedProductName, 1, 160)
+      && isValidString(data.finishedProductSku, 1, 64)
+      && isValidString(data.finishedProductUnit, 1, 24)
+      && isNonNegNum(data.producedQty) && data.producedQty > 0
+      && isNonNegNum(data.wastageKg)
+      && isValidString(data.note, 0, 300)
       && data.createdAt is timestamp;
     }
 
@@ -145,14 +192,14 @@ service cloud.firestore {
       return data.keys().hasAll([
         'ownerId', 'invoiceNumber', 'customerId', 'customerName', 'items',
         'subtotal', 'discount', 'totalAmount', 'totalCost', 'profitMargin',
-        'paidAmount', 'dueAmount', 'status', 'note', 'createdAtClient',
-        'createdAt', 'updatedAt'
+        'paidAmount', 'dueAmount', 'status', 'dispatchStatus', 'note',
+        'createdAtClient', 'createdAt', 'updatedAt'
       ])
       && data.keys().hasOnly([
         'ownerId', 'invoiceNumber', 'customerId', 'customerName', 'items',
         'subtotal', 'discount', 'totalAmount', 'totalCost', 'profitMargin',
-        'paidAmount', 'dueAmount', 'status', 'note', 'createdAtClient',
-        'createdAt', 'updatedAt'
+        'paidAmount', 'dueAmount', 'status', 'dispatchStatus', 'note',
+        'createdAtClient', 'createdAt', 'updatedAt'
       ])
       && data.ownerId == userId
       && isValidId(data.ownerId)
@@ -173,6 +220,7 @@ service cloud.firestore {
       && isNonNegNum(data.paidAmount)
       && isNonNegNum(data.dueAmount)
       && data.status in ['paid', 'partial', 'unpaid']
+      && data.dispatchStatus in ['pending', 'dispatched', 'delivered']
       && isValidString(data.note, 0, 300)
       && isValidString(data.createdAtClient, 1, 64)
       && data.createdAt is timestamp
@@ -257,8 +305,9 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && (
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'sku', 'name', 'category', 'brand', 'unit',
-              'costPrice', 'sellingPrice', 'currentStock', 'reorderLevel', 'updatedAt'
+              'sku', 'moldNo', 'name', 'itemType', 'category', 'materialGrade',
+              'brand', 'unitWeight', 'weightUnit', 'unit', 'costPrice', 'sellingPrice',
+              'currentStock', 'reorderLevel', 'updatedAt'
             ])
             || incoming().diff(existing()).affectedKeys().hasOnly([
               'currentStock', 'costPrice', 'updatedAt'
@@ -275,6 +324,16 @@ service cloud.firestore {
           && incoming().createdAt == request.time;
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(movementId);
+      }
+
+      match /productionBatches/{batchId} {
+        allow get: if isOwner(userId) && isValidId(batchId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(batchId)
+          && isValidProductionBatch(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(batchId);
       }
 
       match /parties/{partyId} {
@@ -304,13 +363,20 @@ service cloud.firestore {
           && incoming().updatedAt == request.time;
         allow update: if isOwner(userId) && isValidId(invoiceId)
           && isValidInvoice(incoming(), userId)
-          && existing().status != 'paid'
           && incoming().ownerId == existing().ownerId
           && incoming().createdAt == existing().createdAt
           && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
-            'paidAmount', 'dueAmount', 'status', 'updatedAt'
-          ]);
+          && (
+            (
+              existing().status != 'paid'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'paidAmount', 'dueAmount', 'status', 'updatedAt'
+              ])
+            )
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'dispatchStatus', 'updatedAt'
+            ])
+          );
         allow delete: if isOwner(userId) && isValidId(invoiceId);
       }
 

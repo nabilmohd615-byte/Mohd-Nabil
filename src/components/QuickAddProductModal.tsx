@@ -2,18 +2,20 @@ import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCcw, Save, X } from 'lucide-react';
 import { EMPTY_PRODUCT_DRAFT, useErp } from '../context/ErpContext';
-import type { ProductDraft } from '../types/erp';
+import type { ProductDraft, ProductType, WeightUnit } from '../types/erp';
 import { formatCurrency } from '../utils/erpLogic';
 
-const UNIT_OPTIONS = ['Pcs', 'Kg', 'Box', 'Pack', 'Roll', 'Liter', 'Set', 'Meter'];
+const RAW_UNITS = ['Kg', 'Ton', 'Bag', 'Roll', 'Drum'];
+const FINISHED_UNITS = ['Pcs', 'Dozen', 'Bundle', 'Carton', 'Set'];
 const CATEGORY_SUGGESTIONS = [
-  'POS Hardware',
-  'Consumables',
-  'Packaging',
-  'Warehouse Gear',
-  'Tracking & IoT',
-  'Electronics',
-  'General',
+  'Resin & Granules',
+  'Color & Additives',
+  'Packaging Supplies',
+  'Molded Crates',
+  'Containers & Cans',
+  'Furniture',
+  'Pipes & Conduits',
+  'Household Containers',
 ];
 
 export function QuickAddProductModal() {
@@ -39,9 +41,14 @@ export function QuickAddProductModal() {
       setDraftRestored(false);
       setForm({
         sku: editingProduct.sku,
+        moldNo: editingProduct.moldNo || '',
         name: editingProduct.name,
+        itemType: editingProduct.itemType,
         category: editingProduct.category,
-        brand: editingProduct.brand,
+        materialGrade: editingProduct.materialGrade || '',
+        brand: editingProduct.brand || 'Arabian Glory',
+        unitWeight: String(editingProduct.unitWeight ?? ''),
+        weightUnit: editingProduct.weightUnit || 'g',
         unit: editingProduct.unit,
         costPrice: String(editingProduct.costPrice),
         sellingPrice: String(editingProduct.sellingPrice),
@@ -50,21 +57,47 @@ export function QuickAddProductModal() {
       });
     } else if (
       productDraft &&
-      (productDraft.name.trim() || productDraft.sku.trim() || productDraft.costPrice)
+      (productDraft.name.trim() || productDraft.sku.trim() || productDraft.moldNo.trim() || productDraft.costPrice)
     ) {
-      setForm(productDraft);
+      setForm({ ...EMPTY_PRODUCT_DRAFT, ...productDraft });
       setDraftRestored(true);
     } else {
       setDraftRestored(false);
       setForm({
         ...EMPTY_PRODUCT_DRAFT,
-        sku: `OPX-${1010 + state.products.length}`,
+        sku: `FG-${106 + state.products.length}`,
+        moldNo: `MLD-${106 + state.products.length}`,
       });
     }
   }, [editingProduct, isQuickAddOpen, productDraft, state.products.length]);
 
-  const handleFieldChange = (field: keyof ProductDraft, value: string) => {
+  const handleFieldChange = <K extends keyof ProductDraft>(field: K, value: ProductDraft[K]) => {
     const next = { ...form, [field]: value };
+    setForm(next);
+    if (!editingProduct) {
+      saveProductDraft(next);
+    }
+  };
+
+  const handleTypeSwitch = (itemType: ProductType) => {
+    const next: ProductDraft = {
+      ...form,
+      itemType,
+      category:
+        itemType === 'raw_material'
+          ? form.category === 'Molded Crates'
+            ? 'Resin & Granules'
+            : form.category
+          : form.category === 'Resin & Granules'
+            ? 'Molded Crates'
+            : form.category,
+      unit: itemType === 'raw_material' ? 'Kg' : 'Pcs',
+      weightUnit: itemType === 'raw_material' ? 'kg' : 'g',
+      sku:
+        !editingProduct && (!form.sku || form.sku.startsWith('FG-') || form.sku.startsWith('RM-'))
+          ? `${itemType === 'raw_material' ? 'RM' : 'FG'}-${106 + state.products.length}`
+          : form.sku,
+    };
     setForm(next);
     if (!editingProduct) {
       saveProductDraft(next);
@@ -76,7 +109,8 @@ export function QuickAddProductModal() {
     setDraftRestored(false);
     setForm({
       ...EMPTY_PRODUCT_DRAFT,
-      sku: `OPX-${1010 + state.products.length}`,
+      sku: `FG-${106 + state.products.length}`,
+      moldNo: `MLD-${106 + state.products.length}`,
     });
   };
 
@@ -84,19 +118,28 @@ export function QuickAddProductModal() {
     e.preventDefault();
     const sku = form.sku.trim();
     const name = form.name.trim();
-    const category = form.category.trim() || 'General';
-    const brand = form.brand.trim() || 'Standard';
+    const moldNo = form.moldNo.trim();
+    const category =
+      form.category.trim() ||
+      (form.itemType === 'raw_material' ? 'Resin & Granules' : 'Molded Crates');
+    const materialGrade = form.materialGrade.trim() || 'Standard Polymer';
+    const brand = form.brand.trim() || 'Arabian Glory';
+    const unitWeight = Number(form.unitWeight || 0);
     const costPrice = Number(form.costPrice);
-    const sellingPrice = Number(form.sellingPrice);
+    const sellingPrice = Number(form.sellingPrice || 0);
     const currentStock = Number(form.currentStock || 0);
     const reorderLevel = Number(form.reorderLevel || 0);
 
     if (!sku) {
-      setError('SKU / Barcode is required.');
+      setError('Item Code / SKU is required.');
       return;
     }
     if (!name) {
-      setError('Product Name is required.');
+      setError('Item Name is required.');
+      return;
+    }
+    if (!Number.isFinite(unitWeight) || unitWeight < 0) {
+      setError('Enter a valid Unit Weight.');
       return;
     }
     if (!Number.isFinite(costPrice) || costPrice < 0) {
@@ -112,17 +155,22 @@ export function QuickAddProductModal() {
       return;
     }
     if (!Number.isFinite(reorderLevel) || reorderLevel < 0) {
-      setError('Reorder Level must be zero or positive.');
+      setError('Minimum Reorder Level must be zero or positive.');
       return;
     }
 
     saveProduct(
       {
         sku,
+        moldNo,
         name,
+        itemType: form.itemType,
         category,
+        materialGrade,
         brand,
-        unit: form.unit || 'Pcs',
+        unitWeight,
+        weightUnit: form.weightUnit,
+        unit: form.unit || (form.itemType === 'raw_material' ? 'Kg' : 'Pcs'),
         costPrice,
         sellingPrice,
         currentStock,
@@ -137,6 +185,7 @@ export function QuickAddProductModal() {
   const sellNum = Number(form.sellingPrice) || 0;
   const marginValue = sellNum - costNum;
   const marginPct = sellNum > 0 ? Math.round((marginValue / sellNum) * 1000) / 10 : 0;
+  const unitChoices = form.itemType === 'raw_material' ? RAW_UNITS : FINISHED_UNITS;
 
   return (
     <AnimatePresence>
@@ -167,13 +216,13 @@ export function QuickAddProductModal() {
                   id="quick-product-modal-title"
                   className="font-display font-bold text-lg text-slate-900"
                 >
-                  {editingProduct ? 'Edit Product' : 'Quick Add Product'}
+                  {editingProduct ? 'Edit Factory Catalog Item' : 'Quick Entry — Factory Item'}
                 </h2>
                 {!editingProduct && (
                   <p className="text-xs text-slate-500 mt-0.5">
                     {draftRestored
                       ? 'Draft restored from auto-save'
-                      : 'Changes auto-save locally while you type'}
+                      : 'Raw Materials & Finished Plastic Goods auto-save while typing'}
                   </p>
                 )}
               </div>
@@ -192,7 +241,7 @@ export function QuickAddProductModal() {
                 <button
                   type="button"
                   onClick={closeQuickAdd}
-                  aria-label="Close product modal"
+                  aria-label="Close item modal"
                   className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 >
                   <X className="w-4 h-4" />
@@ -210,36 +259,84 @@ export function QuickAddProductModal() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {/* Item Type Selector */}
+              <div>
+                <span className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Item Classification
+                </span>
+                <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => handleTypeSwitch('finished_good')}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      form.itemType === 'finished_good'
+                        ? 'bg-[#16324f] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Finished Plastic Good (Crates, Cans, Chairs...)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTypeSwitch('raw_material')}
+                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      form.itemType === 'raw_material'
+                        ? 'bg-teal-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Raw Material (HDPE, PP Granules, Color...)
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
                   <label htmlFor="prod-sku" className="block text-xs font-medium text-slate-700 mb-1">
-                    SKU / Barcode *
+                    Item Code / SKU *
                   </label>
                   <input
                     id="prod-sku"
                     type="text"
                     value={form.sku}
                     onChange={(e) => handleFieldChange('sku', e.target.value)}
-                    placeholder="OPX-1010"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    placeholder="FG-CRT-106"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="prod-mold" className="block text-xs font-medium text-slate-700 mb-1">
+                    Mold No {form.itemType === 'finished_good' ? '(Finished)' : '(Optional)'}
+                  </label>
+                  <input
+                    id="prod-mold"
+                    type="text"
+                    value={form.moldNo}
+                    onChange={(e) => handleFieldChange('moldNo', e.target.value)}
+                    placeholder={form.itemType === 'raw_material' ? 'N/A' : 'MLD-204'}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="prod-name" className="block text-xs font-medium text-slate-700 mb-1">
-                    Product Name *
+                    Item Name *
                   </label>
                   <input
                     id="prod-name"
                     type="text"
                     value={form.name}
                     onChange={(e) => handleFieldChange('name', e.target.value)}
-                    placeholder="e.g., Wireless Thermal Label Printer"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    placeholder={
+                      form.itemType === 'raw_material'
+                        ? 'e.g., HDPE Blow Molding Granules'
+                        : 'e.g., Heavy-Duty Plastic Crate 40L'
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
                   <label htmlFor="prod-category" className="block text-xs font-medium text-slate-700 mb-1">
                     Category
@@ -250,8 +347,8 @@ export function QuickAddProductModal() {
                     type="text"
                     value={form.category}
                     onChange={(e) => handleFieldChange('category', e.target.value)}
-                    placeholder="POS Hardware"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    placeholder="Molded Crates"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                   <datalist id="operix-category-list">
                     {CATEGORY_SUGGESTIONS.map((c) => (
@@ -261,30 +358,57 @@ export function QuickAddProductModal() {
                 </div>
 
                 <div>
-                  <label htmlFor="prod-brand" className="block text-xs font-medium text-slate-700 mb-1">
-                    Brand
+                  <label htmlFor="prod-grade" className="block text-xs font-medium text-slate-700 mb-1">
+                    Material Grade / Color
                   </label>
                   <input
-                    id="prod-brand"
+                    id="prod-grade"
                     type="text"
-                    value={form.brand}
-                    onChange={(e) => handleFieldChange('brand', e.target.value)}
-                    placeholder="Zebra / Epson"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    value={form.materialGrade}
+                    onChange={(e) => handleFieldChange('materialGrade', e.target.value)}
+                    placeholder="HDPE Virgin / Blue"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
                 <div>
+                  <label htmlFor="prod-weight" className="block text-xs font-medium text-slate-700 mb-1">
+                    Unit Weight
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      id="prod-weight"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={form.unitWeight}
+                      onChange={(e) => handleFieldChange('unitWeight', e.target.value)}
+                      placeholder="950"
+                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    />
+                    <select
+                      aria-label="Weight Unit"
+                      value={form.weightUnit}
+                      onChange={(e) => handleFieldChange('weightUnit', e.target.value as WeightUnit)}
+                      className="h-10 px-2 rounded-xl border border-slate-200 bg-white text-xs font-medium"
+                    >
+                      <option value="g">g</option>
+                      <option value="kg">kg</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
                   <label htmlFor="prod-unit" className="block text-xs font-medium text-slate-700 mb-1">
-                    Unit
+                    Unit Type
                   </label>
                   <select
                     id="prod-unit"
                     value={form.unit}
                     onChange={(e) => handleFieldChange('unit', e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   >
-                    {UNIT_OPTIONS.map((u) => (
+                    {Array.from(new Set([...unitChoices, form.unit].filter(Boolean))).map((u) => (
                       <option key={u} value={u}>
                         {u}
                       </option>
@@ -296,7 +420,7 @@ export function QuickAddProductModal() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
                   <label htmlFor="prod-cost" className="block text-xs font-medium text-slate-700 mb-1">
-                    Cost Price ({state.settings.currencySymbol})
+                    Cost Price ({state.settings.currencySymbol.trim()})
                   </label>
                   <input
                     id="prod-cost"
@@ -306,13 +430,13 @@ export function QuickAddProductModal() {
                     value={form.costPrice}
                     onChange={(e) => handleFieldChange('costPrice', e.target.value)}
                     placeholder="0.00"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="prod-sell" className="block text-xs font-medium text-slate-700 mb-1">
-                    Selling Price ({state.settings.currencySymbol})
+                    Selling Price ({state.settings.currencySymbol.trim()})
                   </label>
                   <input
                     id="prod-sell"
@@ -322,53 +446,54 @@ export function QuickAddProductModal() {
                     value={form.sellingPrice}
                     onChange={(e) => handleFieldChange('sellingPrice', e.target.value)}
                     placeholder="0.00"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="prod-stock" className="block text-xs font-medium text-slate-700 mb-1">
-                    Current Stock
+                    Current Stock ({form.unit})
                   </label>
                   <input
                     id="prod-stock"
                     type="number"
-                    step="1"
+                    step="any"
                     min="0"
                     value={form.currentStock}
                     onChange={(e) => handleFieldChange('currentStock', e.target.value)}
                     placeholder="0"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="prod-reorder" className="block text-xs font-medium text-slate-700 mb-1">
-                    Reorder Level
+                    Min Reorder Level
                   </label>
                   <input
                     id="prod-reorder"
                     type="number"
-                    step="1"
+                    step="any"
                     min="0"
                     value={form.reorderLevel}
                     onChange={(e) => handleFieldChange('reorderLevel', e.target.value)}
-                    placeholder="5"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                    placeholder="50"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                 <span className="text-slate-600">
-                  Estimated Margin:{' '}
+                  {form.itemType === 'raw_material' ? 'Resin / Material Stock Value:' : 'Estimated Unit Margin:'}{' '}
                   <strong className="font-mono-num text-slate-900">
-                    {formatCurrency(marginValue, state.settings.currencySymbol)}
-                  </strong>{' '}
-                  ({marginPct}%)
+                    {form.itemType === 'raw_material'
+                      ? formatCurrency(costNum * (Number(form.currentStock) || 0), state.settings.currencySymbol)
+                      : `${formatCurrency(marginValue, state.settings.currencySymbol)} (${marginPct}%)`}
+                  </strong>
                 </span>
                 <span className="text-slate-600">
-                  Stock Value at Cost:{' '}
+                  Valuation at Cost:{' '}
                   <strong className="font-mono-num text-slate-900">
                     {formatCurrency(
                       costNum * (Number(form.currentStock) || 0),
@@ -382,16 +507,16 @@ export function QuickAddProductModal() {
                 <button
                   type="button"
                   onClick={closeQuickAdd}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-sm transition-colors cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
-                  {editingProduct ? 'Save Changes' : 'Save Product'}
+                  {editingProduct ? 'Save Changes' : 'Save Item'}
                 </button>
               </div>
             </form>

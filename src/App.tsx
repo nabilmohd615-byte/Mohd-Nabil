@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { InventoryView } from './components/InventoryView';
 import { LoginLockScreen } from './components/LoginLockScreen';
 import { PartiesView } from './components/PartiesView';
+import { ProductionView } from './components/ProductionView';
 import { ProductsView } from './components/ProductsView';
 import { QuickAddProductModal } from './components/QuickAddProductModal';
 import { QuickRestockModal } from './components/QuickRestockModal';
@@ -28,6 +29,8 @@ function OperixShell({ onLock }: { onLock: () => void }) {
         return <DashboardView />;
       case 'products':
         return <ProductsView />;
+      case 'production':
+        return <ProductionView />;
       case 'inventory':
         return <InventoryView />;
       case 'accounting':

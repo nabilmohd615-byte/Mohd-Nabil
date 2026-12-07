@@ -37,7 +37,8 @@ export function PartiesView() {
         return (
           p.name.toLowerCase().includes(q) ||
           p.phone.toLowerCase().includes(q) ||
-          p.email.toLowerCase().includes(q)
+          p.email.toLowerCase().includes(q) ||
+          p.address.toLowerCase().includes(q)
         );
       })
       .map((p) => ({
@@ -50,7 +51,7 @@ export function PartiesView() {
     e.preventDefault();
     setPartyError('');
     if (!newParty.name.trim()) {
-      setPartyError('Name is required.');
+      setPartyError('Company / Contact name is required.');
       return;
     }
     const opening = Number(newParty.openingBalance || 0);
@@ -81,7 +82,7 @@ export function PartiesView() {
     setPaymentParty(party);
     setPayAmount(party.balance > 0 ? String(party.balance) : '');
     setPayRef(`PAY-${Date.now().toString().slice(-4)}`);
-    setPayNote(party.type === 'customer' ? 'Customer payment received' : 'Supplier payment');
+    setPayNote(party.type === 'customer' ? 'Buyer transfer / receipt' : 'Raw material supplier payment');
     setPayError('');
   };
 
@@ -112,20 +113,20 @@ export function PartiesView() {
       {/* Receivables / Payables Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Total Customer Receivables (Paona)</div>
+          <div className="text-xs text-slate-500">Buyer Receivables (Due from Buyers)</div>
           <div className="font-display font-bold text-2xl text-teal-700 tabular-nums mt-1">
             {formatCurrency(kpis.totalReceivables, sym)}
           </div>
         </div>
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Total Supplier Payables (Dena)</div>
+          <div className="text-xs text-slate-500">Supplier Payables (Resin &amp; Packing Due)</div>
           <div className="font-display font-bold text-2xl text-rose-700 tabular-nums mt-1">
             {formatCurrency(kpis.totalPayables, sym)}
           </div>
         </div>
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Net Receivable / Payable Position</div>
-          <div className="font-display font-bold text-2xl text-slate-900 tabular-nums mt-1">
+          <div className="text-xs text-slate-500">Net Factory Receivable Position</div>
+          <div className="font-display font-bold text-2xl text-[#16324f] tabular-nums mt-1">
             {formatCurrency(kpis.totalReceivables - kpis.totalPayables, sym)}
           </div>
         </div>
@@ -136,9 +137,9 @@ export function PartiesView() {
         <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto">
           {(
             [
-              { id: 'all', label: 'All Parties' },
-              { id: 'customer', label: 'Customers (Receivables)' },
-              { id: 'supplier', label: 'Suppliers (Payables)' },
+              { id: 'all', label: 'All Contacts' },
+              { id: 'customer', label: 'Buyers / Distributors' },
+              { id: 'supplier', label: 'Polymer & Material Suppliers' },
             ] as const
           ).map((tab) => (
             <button
@@ -159,10 +160,10 @@ export function PartiesView() {
         <button
           type="button"
           onClick={() => setIsAddOpen(true)}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium shadow-xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors cursor-pointer"
         >
-          <UserPlus className="w-4 h-4" />
-          Add Customer / Supplier
+          <UserPlus className="w-4 h-4 text-teal-300" />
+          Add Supplier / Buyer
         </button>
       </div>
 
@@ -172,8 +173,8 @@ export function PartiesView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                <th className="text-left font-medium px-6 py-3">Party Name</th>
-                <th className="text-left font-medium px-4 py-3">Type</th>
+                <th className="text-left font-medium px-6 py-3">Company / Party</th>
+                <th className="text-left font-medium px-4 py-3">Role</th>
                 <th className="text-left font-medium px-4 py-3">Contact</th>
                 <th className="text-right font-medium px-4 py-3">Balance Due</th>
                 <th className="text-right font-medium px-6 py-3">Actions</th>
@@ -188,11 +189,11 @@ export function PartiesView() {
                   </td>
                   <td className="px-4 py-3.5">
                     <span
-                      className={`text-xs font-medium capitalize ${
-                        party.type === 'customer' ? 'text-teal-700' : 'text-indigo-700'
+                      className={`text-xs font-medium ${
+                        party.type === 'customer' ? 'text-teal-700' : 'text-[#16324f]'
                       }`}
                     >
-                      {party.type === 'customer' ? 'Customer (Paona)' : 'Supplier (Dena)'}
+                      {party.type === 'customer' ? 'Buyer (Receivable)' : 'Supplier (Payable)'}
                     </span>
                   </td>
                   <td className="px-4 py-3.5 text-xs text-slate-600">
@@ -215,7 +216,7 @@ export function PartiesView() {
                       <button
                         type="button"
                         onClick={() => handleOpenPayment(party)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <CreditCard className="w-3.5 h-3.5" />
                         {party.type === 'customer' ? 'Receive' : 'Pay'}
@@ -224,7 +225,7 @@ export function PartiesView() {
                         type="button"
                         onClick={() => setLedgerParty(party)}
                         aria-label={`View ledger for ${party.name}`}
-                        className="p-2 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+                        className="p-2 rounded-lg text-slate-500 hover:text-[#16324f] hover:bg-slate-100 transition-colors"
                       >
                         <BookText className="w-4 h-4" />
                       </button>
@@ -261,7 +262,7 @@ export function PartiesView() {
           >
             <div className="flex items-center justify-between">
               <h3 id="add-party-title" className="font-display font-bold text-base text-slate-900">
-                Add Customer or Supplier
+                Add Supplier or Buyer
               </h3>
               <button
                 type="button"
@@ -280,25 +281,30 @@ export function PartiesView() {
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              {(['customer', 'supplier'] as const).map((t) => (
+              {(
+                [
+                  { id: 'customer', label: 'Buyer / Distributor' },
+                  { id: 'supplier', label: 'Material Supplier' },
+                ] as const
+              ).map((t) => (
                 <button
-                  key={t}
+                  key={t.id}
                   type="button"
-                  onClick={() => setNewParty((p) => ({ ...p, type: t }))}
-                  className={`py-2 rounded-xl border text-xs font-medium capitalize ${
-                    newParty.type === t
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
+                  onClick={() => setNewParty((p) => ({ ...p, type: t.id }))}
+                  className={`py-2 rounded-xl border text-xs font-medium ${
+                    newParty.type === t.id
+                      ? 'border-[#16324f] bg-slate-100 text-[#16324f]'
                       : 'border-slate-200 text-slate-600'
                   }`}
                 >
-                  {t}
+                  {t.label}
                 </button>
               ))}
             </div>
 
             <div>
               <label htmlFor="party-name" className="block text-xs font-medium text-slate-700 mb-1">
-                Name *
+                Company / Contact Name *
               </label>
               <input
                 id="party-name"
@@ -324,7 +330,7 @@ export function PartiesView() {
               </div>
               <div>
                 <label htmlFor="party-opening" className="block text-xs font-medium text-slate-700 mb-1">
-                  Opening Due ({sym})
+                  Opening Balance ({sym.trim()})
                 </label>
                 <input
                   id="party-opening"
@@ -353,7 +359,7 @@ export function PartiesView() {
 
             <div>
               <label htmlFor="party-address" className="block text-xs font-medium text-slate-700 mb-1">
-                Address
+                Industrial City / Address
               </label>
               <input
                 id="party-address"
@@ -374,10 +380,10 @@ export function PartiesView() {
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium"
               >
                 <Plus className="w-4 h-4" />
-                Save Party
+                Save Contact
               </button>
             </div>
           </form>
@@ -401,7 +407,7 @@ export function PartiesView() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 id="record-payment-title" className="font-display font-bold text-base text-slate-900">
-                  {paymentParty.type === 'customer' ? 'Receive Payment' : 'Record Supplier Payment'}
+                  {paymentParty.type === 'customer' ? 'Receive Buyer Payment' : 'Record Supplier Payment'}
                 </h3>
                 <p className="text-xs text-slate-500">{paymentParty.name}</p>
               </div>
@@ -421,7 +427,7 @@ export function PartiesView() {
 
             <div>
               <label htmlFor="pay-amount" className="block text-xs font-medium text-slate-700 mb-1">
-                Amount ({sym})
+                Amount ({sym.trim()})
               </label>
               <input
                 id="pay-amount"
@@ -436,7 +442,7 @@ export function PartiesView() {
 
             <div>
               <label htmlFor="pay-ref" className="block text-xs font-medium text-slate-700 mb-1">
-                Reference / Receipt #
+                Transfer / Voucher #
               </label>
               <input
                 id="pay-ref"

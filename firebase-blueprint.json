@@ -2,7 +2,7 @@
   "entities": {
     "ErpSettings": {
       "title": "ErpSettings",
-      "description": "Workspace preferences and localization settings for a user's Operix ERP instance.",
+      "description": "Workspace preferences and localization settings for Arabian Glory Factory Operix ERP.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -23,7 +23,7 @@
         },
         "currencyCode": {
           "type": "string",
-          "enum": ["USD", "BDT", "EUR", "GBP"]
+          "enum": ["SAR", "USD", "BDT", "EUR", "GBP"]
         },
         "showLandingBanner": {
           "type": "boolean"
@@ -49,7 +49,7 @@
     },
     "Product": {
       "title": "Product",
-      "description": "Inventory catalog product with SKU, pricing, stock level, and reorder threshold.",
+      "description": "Raw material or finished molded plastic product with SKU, Mold No, grade, weight, SAR pricing, stock level, and reorder threshold.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -63,20 +63,39 @@
           "minLength": 1,
           "maxLength": 64
         },
+        "moldNo": {
+          "type": "string",
+          "maxLength": 64
+        },
         "name": {
           "type": "string",
           "minLength": 1,
           "maxLength": 160
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["raw_material", "finished_good"]
         },
         "category": {
           "type": "string",
           "minLength": 1,
           "maxLength": 80
         },
+        "materialGrade": {
+          "type": "string",
+          "maxLength": 120
+        },
         "brand": {
           "type": "string",
           "minLength": 1,
           "maxLength": 80
+        },
+        "unitWeight": {
+          "type": "number"
+        },
+        "weightUnit": {
+          "type": "string",
+          "enum": ["g", "kg"]
         },
         "unit": {
           "type": "string",
@@ -107,9 +126,14 @@
       "required": [
         "ownerId",
         "sku",
+        "moldNo",
         "name",
+        "itemType",
         "category",
+        "materialGrade",
         "brand",
+        "unitWeight",
+        "weightUnit",
         "unit",
         "costPrice",
         "sellingPrice",
@@ -121,7 +145,7 @@
     },
     "StockMovement": {
       "title": "StockMovement",
-      "description": "Immutable stock movement audit log entry recording stock in, out, or adjustments.",
+      "description": "Immutable stock movement audit log entry with shift, batch/reference number, and before/after balance.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -146,9 +170,25 @@
           "minLength": 1,
           "maxLength": 64
         },
+        "moldNo": {
+          "type": "string",
+          "maxLength": 64
+        },
         "type": {
           "type": "string",
           "enum": ["in", "out", "adjustment"]
+        },
+        "categoryTag": {
+          "type": "string",
+          "enum": ["grn", "production_consume", "production_output", "dispatch", "scrap", "adjustment"]
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["Morning", "Night"]
+        },
+        "batchNo": {
+          "type": "string",
+          "maxLength": 64
         },
         "quantityDelta": {
           "type": "number"
@@ -191,7 +231,11 @@
         "productId",
         "productName",
         "sku",
+        "moldNo",
         "type",
+        "categoryTag",
+        "shift",
+        "batchNo",
         "quantityDelta",
         "previousStock",
         "newStock",
@@ -202,9 +246,130 @@
         "createdAt"
       ]
     },
+    "ProductionBatch": {
+      "title": "ProductionBatch",
+      "description": "Immutable plastic injection/blow/extrusion molding production batch log linking raw material consumed to finished goods produced and wastage.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "timestamp": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["Morning", "Night"]
+        },
+        "machineNo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "operatorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "moldNo": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "rawMaterialId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rawMaterialName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "rawMaterialSku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "rawMaterialUnit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "rawUsedQty": {
+          "type": "number"
+        },
+        "finishedProductId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "finishedProductName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "finishedProductSku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "finishedProductUnit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "producedQty": {
+          "type": "number"
+        },
+        "wastageKg": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "batchNumber",
+        "timestamp",
+        "shift",
+        "machineNo",
+        "operatorName",
+        "moldNo",
+        "rawMaterialId",
+        "rawMaterialName",
+        "rawMaterialSku",
+        "rawMaterialUnit",
+        "rawUsedQty",
+        "finishedProductId",
+        "finishedProductName",
+        "finishedProductSku",
+        "finishedProductUnit",
+        "producedQty",
+        "wastageKg",
+        "note",
+        "createdAt"
+      ]
+    },
     "Party": {
       "title": "Party",
-      "description": "Private customer or supplier record containing contact PII, isolated to the owning user.",
+      "description": "Private buyer/distributor or raw material supplier record containing contact PII, isolated to the owning user.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -260,7 +425,7 @@
     },
     "Invoice": {
       "title": "Invoice",
-      "description": "Sales invoice with bounded line items (<= 50), totals, profit margin, and settlement state.",
+      "description": "Delivery note / sales invoice in SAR with bounded line items (<= 50), dispatch status, profit margin, and settlement state.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -313,6 +478,10 @@
           "type": "string",
           "enum": ["paid", "partial", "unpaid"]
         },
+        "dispatchStatus": {
+          "type": "string",
+          "enum": ["pending", "dispatched", "delivered"]
+        },
         "note": {
           "type": "string",
           "maxLength": 300
@@ -344,6 +513,7 @@
         "paidAmount",
         "dueAmount",
         "status",
+        "dispatchStatus",
         "note",
         "createdAtClient",
         "createdAt",
@@ -352,7 +522,7 @@
     },
     "LedgerEntry": {
       "title": "LedgerEntry",
-      "description": "Immutable customer receivable or supplier payable transaction record.",
+      "description": "Immutable buyer receivable or supplier payable transaction record.",
       "type": "object",
       "properties": {
         "ownerId": {
@@ -474,23 +644,27 @@
     },
     "/users/{userId}/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "User-scoped product catalog items."
+      "description": "User-scoped raw materials & finished plastic goods catalog."
     },
     "/users/{userId}/stockMovements/{movementId}": {
       "schema": { "$ref": "#/entities/StockMovement" },
       "description": "User-scoped append-only stock movement audit logs."
     },
+    "/users/{userId}/productionBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/ProductionBatch" },
+      "description": "User-scoped plastic molding production batch logs."
+    },
     "/users/{userId}/parties/{partyId}": {
       "schema": { "$ref": "#/entities/Party" },
-      "description": "User-scoped customers and suppliers (isolated PII)."
+      "description": "User-scoped buyers and suppliers (isolated PII)."
     },
     "/users/{userId}/invoices/{invoiceId}": {
       "schema": { "$ref": "#/entities/Invoice" },
-      "description": "User-scoped sales invoices with bounded line items."
+      "description": "User-scoped delivery notes and sales invoices."
     },
     "/users/{userId}/ledgerEntries/{entryId}": {
       "schema": { "$ref": "#/entities/LedgerEntry" },
-      "description": "User-scoped customer/supplier ledger entries."
+      "description": "User-scoped buyer/supplier ledger entries."
     },
     "/users/{userId}/xlsxVault/{fileId}": {
       "schema": { "$ref": "#/entities/XlsxVaultFile" },

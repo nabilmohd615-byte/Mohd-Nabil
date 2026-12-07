@@ -43,7 +43,7 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
               className="w-full h-full object-contain object-center"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center font-display font-bold text-2xl text-[#7f1d3a]">
+            <div className="w-full h-full flex items-center justify-center font-display font-bold text-2xl text-[#16324f]">
               OPERIX
             </div>
           )}
@@ -53,12 +53,14 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
         <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-xs font-medium text-indigo-600">Operix Workspace Access</div>
+              <div className="text-xs font-semibold text-teal-700">
+                Arabian Glory Factory · Plastic Manufacturing ERP
+              </div>
               <h1 className="font-display font-bold text-xl text-slate-900 mt-0.5">
                 Sign In to Continue
               </h1>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-[#16324f] flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
             </div>
           </div>
@@ -104,7 +106,7 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
                 placeholder="Enter password"
                 autoComplete="current-password"
                 autoFocus
-                className="w-full h-11 px-3.5 pr-11 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
+                className="w-full h-11 px-3.5 pr-11 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 transition-all"
               />
               <button
                 type="button"
@@ -119,7 +121,7 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
 
           <button
             type="submit"
-            className="w-full h-11 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-[0_4px_14px_rgba(79,70,229,0.28)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#16324f] hover:bg-[#0f243a] active:scale-[0.99] text-white text-sm font-semibold shadow-[0_4px_14px_rgba(22,50,79,0.28)] inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <Unlock className="w-4 h-4" />
             Unlock Workspace

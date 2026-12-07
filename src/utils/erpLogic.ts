@@ -1,14 +1,20 @@
 import type {
   DashboardKpis,
+  DispatchStatus,
   ErpState,
   Invoice,
   InvoiceItem,
   LedgerEntry,
+  MovementCategoryTag,
   Party,
   Product,
+  ProductType,
+  ProductionBatch,
+  ShiftType,
   StockMovement,
   StockMovementType,
   StockStatus,
+  WeightUnit,
 } from '../types/erp';
 
 export function createId(prefix: string): string {
@@ -37,7 +43,7 @@ export function getStockStatusLabel(status: StockStatus): string {
   }
 }
 
-export function formatCurrency(amount: number, symbol = '$'): string {
+export function formatCurrency(amount: number, symbol = 'SAR '): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   const absFormatted = Math.abs(safe).toLocaleString('en-US', {
     minimumFractionDigits: 2,
@@ -74,21 +80,53 @@ export function calculatePartyBalance(
   return Math.round(balance * 100) / 100;
 }
 
+export function computeRawMaterialWeightKg(product: Product): number {
+  const qty = Math.max(0, product.currentStock);
+  const unitLower = product.unit.toLowerCase();
+  if (unitLower === 'kg') return qty;
+  if (unitLower === 'ton') return qty * 1000;
+  const perUnitKg =
+    product.weightUnit === 'kg'
+      ? Math.max(0, product.unitWeight || 0)
+      : Math.max(0, product.unitWeight || 0) / 1000;
+  return qty * (perUnitKg || 1);
+}
+
 export function computeDashboardKpis(
   state: ErpState,
   referenceDate: Date = new Date()
 ): DashboardKpis {
+  let finishedGoodsCount = 0;
+  let finishedGoodsUnits = 0;
+  let rawMaterialCount = 0;
+  let rawMaterialKg = 0;
   let totalUnits = 0;
   let costValuation = 0;
   let sellingValuation = 0;
+  let rawMaterialValue = 0;
+  let finishedGoodsValue = 0;
   let lowStockCount = 0;
   let outOfStockCount = 0;
 
   for (const product of state.products) {
     const qty = Math.max(0, product.currentStock);
+    const itemCostVal = qty * product.costPrice;
+    const itemSellVal = qty * product.sellingPrice;
+
     totalUnits += qty;
-    costValuation += qty * product.costPrice;
-    sellingValuation += qty * product.sellingPrice;
+    costValuation += itemCostVal;
+    sellingValuation += itemSellVal;
+
+    if (product.itemType === 'raw_material') {
+      rawMaterialCount += 1;
+      rawMaterialKg += computeRawMaterialWeightKg(product);
+      rawMaterialValue += itemCostVal;
+    } else {
+      finishedGoodsCount += 1;
+      finishedGoodsUnits += qty;
+      finishedGoodsValue += itemCostVal;
+    }
+
     const status = getStockStatus(product);
     if (status === 'low_stock') lowStockCount += 1;
     if (status === 'out_of_stock') {
@@ -100,6 +138,8 @@ export function computeDashboardKpis(
   let todaySales = 0;
   let totalRevenue = 0;
   let totalCostOfGoodsSold = 0;
+  let pendingDispatchCount = 0;
+  let pendingDispatchValue = 0;
 
   for (const inv of state.invoices) {
     totalRevenue += inv.totalAmount;
@@ -107,12 +147,31 @@ export function computeDashboardKpis(
     if (isSameDay(inv.createdAt, referenceDate)) {
       todaySales += inv.totalAmount;
     }
+    if ((inv.dispatchStatus || 'delivered') !== 'delivered') {
+      pendingDispatchCount += 1;
+      pendingDispatchValue += inv.totalAmount;
+    }
   }
 
   let todayPurchases = 0;
   for (const mov of state.stockMovements) {
-    if (mov.type === 'in' && isSameDay(mov.timestamp, referenceDate)) {
+    if (
+      mov.type === 'in' &&
+      mov.categoryTag !== 'production_output' &&
+      isSameDay(mov.timestamp, referenceDate)
+    ) {
       todayPurchases += mov.totalValue;
+    }
+  }
+
+  let todayProductionUnits = 0;
+  let todayRawConsumedKg = 0;
+  let todayWastageKg = 0;
+  for (const batch of state.productionBatches || []) {
+    if (isSameDay(batch.timestamp, referenceDate)) {
+      todayProductionUnits += batch.producedQty;
+      todayRawConsumedKg += batch.rawUsedQty;
+      todayWastageKg += batch.wastageKg;
     }
   }
 
@@ -132,12 +191,24 @@ export function computeDashboardKpis(
 
   return {
     totalProducts: state.products.length,
+    finishedGoodsCount,
+    finishedGoodsUnits,
+    rawMaterialCount,
+    rawMaterialKg: Math.round(rawMaterialKg * 10) / 10,
+    rawMaterialTons: Math.round((rawMaterialKg / 1000) * 100) / 100,
     totalUnits,
     costValuation: Math.round(costValuation * 100) / 100,
     sellingValuation: Math.round(sellingValuation * 100) / 100,
+    rawMaterialValue: Math.round(rawMaterialValue * 100) / 100,
+    finishedGoodsValue: Math.round(finishedGoodsValue * 100) / 100,
     potentialProfitValue: Math.round((sellingValuation - costValuation) * 100) / 100,
     lowStockCount,
     outOfStockCount,
+    todayProductionUnits,
+    todayRawConsumedKg: Math.round(todayRawConsumedKg * 10) / 10,
+    todayWastageKg: Math.round(todayWastageKg * 10) / 10,
+    pendingDispatchCount,
+    pendingDispatchValue: Math.round(pendingDispatchValue * 100) / 100,
     todaySales: Math.round(todaySales * 100) / 100,
     todayPurchases: Math.round(todayPurchases * 100) / 100,
     totalRevenue: Math.round(totalRevenue * 100) / 100,
@@ -153,7 +224,10 @@ export function computeDashboardKpis(
 export interface StockMovementInput {
   productId: string;
   type: StockMovementType;
-  quantityDelta: number; // positive or negative depending on type
+  categoryTag?: MovementCategoryTag;
+  shift?: ShiftType;
+  batchNo?: string;
+  quantityDelta: number;
   unitCost?: number;
   partyId?: string;
   referenceNote: string;
@@ -166,7 +240,7 @@ export function applyStockMovement(
 ): { nextState: ErpState; movement: StockMovement } {
   const productIndex = state.products.findIndex((p) => p.id === input.productId);
   if (productIndex === -1) {
-    throw new Error('Selected product not found.');
+    throw new Error('Selected item not found.');
   }
 
   const product = state.products[productIndex];
@@ -183,9 +257,11 @@ export function applyStockMovement(
   }
 
   const previousStock = product.currentStock;
-  const newStock = previousStock + effectiveDelta;
+  const newStock = Math.round((previousStock + effectiveDelta) * 100) / 100;
   if (newStock < 0) {
-    throw new Error(`Insufficient stock for ${product.name}. Available: ${previousStock} ${product.unit}.`);
+    throw new Error(
+      `Insufficient stock for ${product.name}. Available: ${previousStock} ${product.unit}.`
+    );
   }
 
   const timestamp = input.timestamp || new Date().toISOString();
@@ -199,6 +275,12 @@ export function applyStockMovement(
     ? state.parties.find((p) => p.id === input.partyId)
     : undefined;
 
+  const categoryTag: MovementCategoryTag =
+    input.categoryTag ||
+    (input.type === 'in' ? 'grn' : input.type === 'out' ? 'dispatch' : 'scrap');
+  const shift: ShiftType = input.shift || 'Morning';
+  const batchNo = input.batchNo?.trim() || `${categoryTag.toUpperCase().slice(0, 3)}-${Date.now().toString().slice(-4)}`;
+
   const updatedProduct: Product = {
     ...product,
     currentStock: newStock,
@@ -211,7 +293,11 @@ export function applyStockMovement(
     productId: product.id,
     productName: product.name,
     sku: product.sku,
+    moldNo: product.moldNo || '',
     type: input.type,
+    categoryTag,
+    shift,
+    batchNo,
     quantityDelta: effectiveDelta,
     previousStock,
     newStock,
@@ -227,7 +313,13 @@ export function applyStockMovement(
   nextProducts[productIndex] = updatedProduct;
 
   const nextLedgerEntries = [...state.ledgerEntries];
-  if (input.type === 'in' && party && party.type === 'supplier' && totalValue > 0) {
+  if (
+    input.type === 'in' &&
+    categoryTag !== 'production_output' &&
+    party &&
+    party.type === 'supplier' &&
+    totalValue > 0
+  ) {
     nextLedgerEntries.unshift({
       id: createId('led'),
       partyId: party.id,
@@ -235,8 +327,8 @@ export function applyStockMovement(
       partyType: 'supplier',
       entryType: 'purchase',
       amount: totalValue,
-      reference: movement.referenceNote,
-      note: `Stock In: ${Math.abs(effectiveDelta)} ${product.unit} ${product.name}`,
+      reference: batchNo || movement.referenceNote,
+      note: `GRN Inward: ${Math.abs(effectiveDelta)} ${product.unit} ${product.name}`,
       timestamp,
     });
   }
@@ -252,6 +344,121 @@ export function applyStockMovement(
   };
 }
 
+export interface RecordProductionBatchInput {
+  batchNumber: string;
+  shift: ShiftType;
+  machineNo: string;
+  operatorName: string;
+  moldNo?: string;
+  rawMaterialId: string;
+  rawUsedQty: number;
+  finishedProductId: string;
+  producedQty: number;
+  wastageKg: number;
+  note: string;
+  timestamp?: string;
+}
+
+export function recordProductionBatch(
+  state: ErpState,
+  input: RecordProductionBatchInput
+): {
+  nextState: ErpState;
+  batch: ProductionBatch;
+  rawMovement: StockMovement;
+  finishedMovement: StockMovement;
+} {
+  const rawProduct = state.products.find((p) => p.id === input.rawMaterialId);
+  const finishedProduct = state.products.find((p) => p.id === input.finishedProductId);
+
+  if (!rawProduct) {
+    throw new Error('Select a valid raw material.');
+  }
+  if (!finishedProduct) {
+    throw new Error('Select a valid finished product.');
+  }
+  if (rawProduct.id === finishedProduct.id) {
+    throw new Error('Raw material and finished good must be different items.');
+  }
+
+  const rawUsedQty = Number(input.rawUsedQty);
+  const producedQty = Number(input.producedQty);
+  const wastageKg = Math.max(0, Number(input.wastageKg) || 0);
+
+  if (!Number.isFinite(rawUsedQty) || rawUsedQty <= 0) {
+    throw new Error('Raw material used quantity must be greater than zero.');
+  }
+  if (!Number.isFinite(producedQty) || producedQty <= 0) {
+    throw new Error('Produced finished quantity must be greater than zero.');
+  }
+  if (rawProduct.currentStock < rawUsedQty) {
+    throw new Error(
+      `Insufficient ${rawProduct.name}. Available: ${rawProduct.currentStock} ${rawProduct.unit}.`
+    );
+  }
+
+  const timestamp = input.timestamp || new Date().toISOString();
+  const batchNumber =
+    input.batchNumber.trim() || `BCH-${new Date().getFullYear()}-${String(state.productionBatches.length + 42).padStart(3, '0')}`;
+  const moldNo = input.moldNo?.trim() || finishedProduct.moldNo || 'MLD-GEN';
+
+  const afterRawConsume = applyStockMovement(state, {
+    productId: rawProduct.id,
+    type: 'out',
+    categoryTag: 'production_consume',
+    shift: input.shift,
+    batchNo: batchNumber,
+    quantityDelta: -rawUsedQty,
+    unitCost: rawProduct.costPrice,
+    referenceNote: `Batch ${batchNumber} (${input.machineNo}) consumed for ${finishedProduct.name}`,
+    timestamp,
+  });
+
+  const afterFinishedOutput = applyStockMovement(afterRawConsume.nextState, {
+    productId: finishedProduct.id,
+    type: 'in',
+    categoryTag: 'production_output',
+    shift: input.shift,
+    batchNo: batchNumber,
+    quantityDelta: producedQty,
+    unitCost: finishedProduct.costPrice,
+    referenceNote: `Batch ${batchNumber} molded output (${moldNo}${wastageKg > 0 ? ` · Scrap: ${wastageKg} Kg` : ''})`,
+    timestamp,
+  });
+
+  const batch: ProductionBatch = {
+    id: createId('bch'),
+    batchNumber,
+    timestamp,
+    shift: input.shift,
+    machineNo: input.machineNo.trim() || 'INJ-M01',
+    operatorName: input.operatorName.trim() || 'Plant Operator',
+    moldNo,
+    rawMaterialId: rawProduct.id,
+    rawMaterialName: rawProduct.name,
+    rawMaterialSku: rawProduct.sku,
+    rawMaterialUnit: rawProduct.unit,
+    rawUsedQty,
+    finishedProductId: finishedProduct.id,
+    finishedProductName: finishedProduct.name,
+    finishedProductSku: finishedProduct.sku,
+    finishedProductUnit: finishedProduct.unit,
+    producedQty,
+    wastageKg,
+    note: input.note.trim(),
+  };
+
+  return {
+    batch,
+    rawMovement: afterRawConsume.movement,
+    finishedMovement: afterFinishedOutput.movement,
+    nextState: {
+      ...afterFinishedOutput.nextState,
+      productionBatches: [batch, ...(afterFinishedOutput.nextState.productionBatches || [])],
+    },
+  };
+}
+
 export interface CreateInvoiceInput {
   customerId: string;
   items: Array<{
@@ -261,6 +468,8 @@ export interface CreateInvoiceInput {
   }>;
   discount: number;
   paidAmount: number;
+  dispatchStatus?: DispatchStatus;
+  shift?: ShiftType;
   note: string;
   createdAt?: string;
 }
@@ -273,21 +482,21 @@ export function createInvoiceAndDeductStock(
     (p) => p.id === input.customerId && p.type === 'customer'
   );
   if (!customer) {
-    throw new Error('Please select a valid customer.');
+    throw new Error('Please select a valid buyer/customer.');
   }
   if (!input.items.length) {
-    throw new Error('Add at least one line item to the invoice.');
+    throw new Error('Add at least one line item to the delivery note / invoice.');
   }
 
   const timestamp = input.createdAt || new Date().toISOString();
-  const invoiceNumber = `INV-${String(state.invoices.length + 1001)}`;
+  const invoiceNumber = `DN-${String(state.invoices.length + 1001)}`;
+  const shift: ShiftType = input.shift || 'Morning';
 
   let workingState = state;
   const invoiceItems: InvoiceItem[] = [];
   let subtotal = 0;
   let totalCost = 0;
 
-  // Aggregate demand per product first to validate total stock cleanly
   const requestedByProduct = new Map<string, number>();
   for (const line of input.items) {
     if (line.quantity <= 0) {
@@ -300,7 +509,7 @@ export function createInvoiceAndDeductStock(
   }
   for (const [productId, reqQty] of requestedByProduct.entries()) {
     const product = workingState.products.find((p) => p.id === productId);
-    if (!product) throw new Error('Product in invoice not found.');
+    if (!product) throw new Error('Item in delivery note not found.');
     if (product.currentStock < reqQty) {
       throw new Error(
         `Insufficient stock for ${product.name}. Requested ${reqQty}, available ${product.currentStock} ${product.unit}.`
@@ -332,10 +541,13 @@ export function createInvoiceAndDeductStock(
     const moved = applyStockMovement(workingState, {
       productId: product.id,
       type: 'out',
+      categoryTag: 'dispatch',
+      shift,
+      batchNo: invoiceNumber,
       quantityDelta: -line.quantity,
       unitCost: product.costPrice,
       partyId: customer.id,
-      referenceNote: `${invoiceNumber} — Sale to ${customer.name}`,
+      referenceNote: `${invoiceNumber} — Dispatch to ${customer.name}`,
       timestamp,
     });
     workingState = moved.nextState;
@@ -368,6 +580,7 @@ export function createInvoiceAndDeductStock(
     paidAmount: Math.round(paidAmount * 100) / 100,
     dueAmount,
     status,
+    dispatchStatus: input.dispatchStatus || 'dispatched',
     note: input.note.trim(),
     createdAt: timestamp,
   };
@@ -394,7 +607,7 @@ export function createInvoiceAndDeductStock(
     entryType: 'invoice',
     amount: totalAmount,
     reference: invoiceNumber,
-    note: `Sales Invoice ${invoiceNumber}`,
+    note: `Delivery Note / Invoice ${invoiceNumber}`,
     timestamp,
   });
 
@@ -432,11 +645,10 @@ export function recordPartyPayment(
     entryType: party.type === 'customer' ? 'payment_received' : 'payment_made',
     amount,
     reference: input.reference.trim() || `PAY-${Date.now().toString().slice(-4)}`,
-    note: input.note.trim() || (party.type === 'customer' ? 'Payment received' : 'Supplier payment'),
+    note: input.note.trim() || (party.type === 'customer' ? 'Buyer payment received' : 'Supplier payment'),
     timestamp,
   };
 
-  // Also settle oldest unpaid/partial customer invoices in display state
   let remainingToSettle = party.type === 'customer' ? amount : 0;
   const updatedInvoices = state.invoices.map((inv) => {
     if (inv.customerId !== party.id || remainingToSettle <= 0 || inv.dueAmount <= 0) {
@@ -470,6 +682,9 @@ export function buildDailyActivitySeries(
   dateKey: string;
   sales: number;
   purchases: number;
+  productionUnits: number;
+  rawConsumedKg: number;
+  wastageKg: number;
   stockInUnits: number;
   stockOutUnits: number;
 }> {
@@ -478,6 +693,9 @@ export function buildDailyActivitySeries(
     dateKey: string;
     sales: number;
     purchases: number;
+    productionUnits: number;
+    rawConsumedKg: number;
+    wastageKg: number;
     stockInUnits: number;
     stockOutUnits: number;
   }> = [];
@@ -495,13 +713,26 @@ export function buildDailyActivitySeries(
       }
     }
 
+    let productionUnits = 0;
+    let rawConsumedKg = 0;
+    let wastageKg = 0;
+    for (const batch of state.productionBatches || []) {
+      if (isSameDay(batch.timestamp, d)) {
+        productionUnits += batch.producedQty;
+        rawConsumedKg += batch.rawUsedQty;
+        wastageKg += batch.wastageKg;
+      }
+    }
+
     let purchases = 0;
     let stockInUnits = 0;
     let stockOutUnits = 0;
     for (const mov of state.stockMovements) {
       if (isSameDay(mov.timestamp, d)) {
         if (mov.type === 'in') {
-          purchases += mov.totalValue;
+          if (mov.categoryTag !== 'production_output') {
+            purchases += mov.totalValue;
+          }
           stockInUnits += Math.abs(mov.quantityDelta);
         } else if (mov.type === 'out') {
           stockOutUnits += Math.abs(mov.quantityDelta);
@@ -514,6 +745,9 @@ export function buildDailyActivitySeries(
       dateKey,
       sales: Math.round(sales * 100) / 100,
       purchases: Math.round(purchases * 100) / 100,
+      productionUnits,
+      rawConsumedKg: Math.round(rawConsumedKg * 10) / 10,
+      wastageKg: Math.round(wastageKg * 10) / 10,
       stockInUnits,
       stockOutUnits,
     });
@@ -533,9 +767,14 @@ function escapeCsvCell(value: string | number): string {
 export function productsToCsv(products: Product[]): string {
   const headers = [
     'SKU',
+    'MoldNo',
     'Name',
+    'ItemType',
     'Category',
+    'MaterialGrade',
     'Brand',
+    'UnitWeight',
+    'WeightUnit',
     'Unit',
     'CostPrice',
     'SellingPrice',
@@ -545,9 +784,14 @@ export function productsToCsv(products: Product[]): string {
   const rows = products.map((p) =>
     [
       p.sku,
+      p.moldNo || '',
       p.name,
+      p.itemType,
       p.category,
+      p.materialGrade || '',
       p.brand,
+      p.unitWeight ?? 0,
+      p.weightUnit || 'g',
       p.unit,
       p.costPrice,
       p.sellingPrice,
@@ -595,16 +839,21 @@ export function parseProductsCsv(csvText: string): {
     .filter(Boolean);
 
   if (lines.length < 2) {
-    return { products: [], errors: ['CSV must include a header row and at least one product row.'] };
+    return { products: [], errors: ['CSV must include a header row and at least one item row.'] };
   }
 
   const headerCells = splitCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
   const idx = (names: string[]) => headerCells.findIndex((h) => names.includes(h));
 
-  const skuIdx = idx(['sku', 'barcode', 'code']);
-  const nameIdx = idx(['name', 'productname', 'title']);
+  const skuIdx = idx(['sku', 'itemcode', 'barcode', 'code']);
+  const moldIdx = idx(['moldno', 'moldid', 'mold']);
+  const nameIdx = idx(['name', 'itemname', 'productname', 'title']);
+  const typeIdx = idx(['itemtype', 'type']);
   const catIdx = idx(['category', 'cat']);
+  const gradeIdx = idx(['materialgrade', 'grade', 'color', 'gradecolor']);
   const brandIdx = idx(['brand', 'manufacturer']);
+  const weightIdx = idx(['unitweight', 'weight']);
+  const weightUnitIdx = idx(['weightunit']);
   const unitIdx = idx(['unit', 'uom']);
   const costIdx = idx(['costprice', 'cost', 'purchaseprice']);
   const sellIdx = idx(['sellingprice', 'sellprice', 'price', 'mrp']);
@@ -622,45 +871,92 @@ export function parseProductsCsv(csvText: string): {
     const cols = splitCsvLine(lines[r]);
     const name = cols[nameIdx]?.trim();
     if (!name) {
-      errors.push(`Row ${r + 1}: Product name is empty.`);
+      errors.push(`Row ${r + 1}: Item name is empty.`);
       continue;
     }
     const costPrice = Number(cols[costIdx] ?? 0);
     const sellingPrice = Number(cols[sellIdx] ?? 0);
     const currentStock = Number(cols[stockIdx] ?? 0);
-    const reorderLevel = Number(cols[reorderIdx] ?? 5);
+    const reorderLevel = Number(cols[reorderIdx] ?? 50);
+    const unitWeight = Number(cols[weightIdx] ?? 0);
 
     if (Number.isNaN(costPrice) || Number.isNaN(sellingPrice) || Number.isNaN(currentStock)) {
       errors.push(`Row ${r + 1} (${name}): Invalid numeric price or stock value.`);
       continue;
     }
 
+    const rawType = (typeIdx >= 0 ? cols[typeIdx] : '').toLowerCase();
+    const itemType: ProductType =
+      rawType.includes('raw') || rawType === 'raw_material' ? 'raw_material' : 'finished_good';
+    const rawWUnit = (weightUnitIdx >= 0 ? cols[weightUnitIdx] : '').toLowerCase();
+    const weightUnit: WeightUnit = rawWUnit === 'kg' ? 'kg' : 'g';
+
     parsed.push({
-      sku: (skuIdx >= 0 && cols[skuIdx]) || `SKU-${1000 + r}`,
+      sku: (skuIdx >= 0 && cols[skuIdx]) || `AGF-${1000 + r}`,
+      moldNo: (moldIdx >= 0 && cols[moldIdx]) || '',
       name,
-      category: (catIdx >= 0 && cols[catIdx]) || 'General',
-      brand: (brandIdx >= 0 && cols[brandIdx]) || 'Standard',
-      unit: (unitIdx >= 0 && cols[unitIdx]) || 'Pcs',
+      itemType,
+      category: (catIdx >= 0 && cols[catIdx]) || (itemType === 'raw_material' ? 'Resin & Granules' : 'Molded Crates'),
+      materialGrade: (gradeIdx >= 0 && cols[gradeIdx]) || 'Standard Polymer',
+      brand: (brandIdx >= 0 && cols[brandIdx]) || 'Arabian Glory',
+      unitWeight: Number.isNaN(unitWeight) ? 0 : Math.max(0, unitWeight),
+      weightUnit,
+      unit: (unitIdx >= 0 && cols[unitIdx]) || (itemType === 'raw_material' ? 'Kg' : 'Pcs'),
       costPrice: Math.max(0, costPrice),
       sellingPrice: Math.max(0, sellingPrice),
       currentStock: Math.max(0, currentStock),
-      reorderLevel: Number.isNaN(reorderLevel) ? 5 : Math.max(0, reorderLevel),
+      reorderLevel: Number.isNaN(reorderLevel) ? 50 : Math.max(0, reorderLevel),
     });
   }
 
   return { products: parsed, errors };
 }
 
-export function validateErpBackup(raw: unknown): raw is ErpState {
-  if (!raw || typeof raw !== 'object') return false;
+export function normalizeErpState(raw: unknown): ErpState | null {
+  if (!raw || typeof raw !== 'object') return null;
   const candidate = raw as Partial<ErpState>;
-  return (
-    Array.isArray(candidate.products) &&
-    Array.isArray(candidate.stockMovements) &&
-    Array.isArray(candidate.parties) &&
-    Array.isArray(candidate.invoices) &&
-    Array.isArray(candidate.ledgerEntries) &&
-    typeof candidate.settings === 'object' &&
-    candidate.settings !== null
-  );
+  if (
+    !Array.isArray(candidate.products) ||
+    !Array.isArray(candidate.stockMovements) ||
+    !Array.isArray(candidate.parties) ||
+    !Array.isArray(candidate.invoices) ||
+    !Array.isArray(candidate.ledgerEntries) ||
+    typeof candidate.settings !== 'object' ||
+    candidate.settings === null
+  ) {
+    return null;
+  }
+
+  return {
+    products: candidate.products.map((p) => ({
+      ...p,
+      moldNo: p.moldNo || '',
+      itemType: p.itemType === 'raw_material' ? 'raw_material' : 'finished_good',
+      materialGrade: p.materialGrade || p.brand || 'Standard Polymer',
+      brand: p.brand || 'Arabian Glory',
+      unitWeight: Number(p.unitWeight) || 0,
+      weightUnit: p.weightUnit === 'kg' ? 'kg' : 'g',
+    })),
+    stockMovements: candidate.stockMovements.map((m) => ({
+      ...m,
+      moldNo: m.moldNo || '',
+      categoryTag:
+        m.categoryTag ||
+        (m.type === 'in' ? 'grn' : m.type === 'out' ? 'dispatch' : 'scrap'),
+      shift: m.shift === 'Night' ? 'Night' : 'Morning',
+      batchNo: m.batchNo || '',
+    })),
+    productionBatches: Array.isArray(candidate.productionBatches) ? candidate.productionBatches : [],
+    parties: candidate.parties,
+    invoices: candidate.invoices.map((inv) => ({
+      ...inv,
+      dispatchStatus: inv.dispatchStatus || 'delivered',
+    })),
+    ledgerEntries: candidate.ledgerEntries,
+    settings: candidate.settings,
+  };
+}
+
+export function validateErpBackup(raw: unknown): raw is ErpState {
+  return normalizeErpState(raw) !== null;
 }

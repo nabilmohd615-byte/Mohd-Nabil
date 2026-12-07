@@ -5,6 +5,7 @@ import { createSeedData } from '../data/seedData';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import type {
   DashboardKpis,
+  DispatchStatus,
   ErpSettings,
   ErpState,
   Invoice,
@@ -13,6 +14,7 @@ import type {
   Party,
   Product,
   ProductDraft,
+  ProductionBatch,
   StockMovement,
   StockMovementType,
 } from '../types/erp';
@@ -21,9 +23,11 @@ import {
   computeDashboardKpis,
   createId,
   createInvoiceAndDeductStock,
+  normalizeErpState,
   recordPartyPayment,
-  validateErpBackup,
+  recordProductionBatch,
   type CreateInvoiceInput,
+  type RecordProductionBatchInput,
   type StockMovementInput,
 } from '../utils/erpLogic';
 import {
@@ -31,17 +35,19 @@ import {
   seedFullErpToCloud,
   syncBulkProductsCreate,
   syncInvoiceBatch,
+  syncInvoiceDispatchStatus,
   syncPartyCreate,
   syncPartyDelete,
   syncPaymentBatch,
   syncProductDelete,
+  syncProductionBatchWrite,
   syncProductUpsert,
   syncSettingsSave,
   syncStockMovementBatch,
 } from '../utils/firestoreSync';
 
-const STORAGE_KEY = 'operix_erp_state_v1';
-const DRAFT_KEY = 'operix_product_draft_v1';
+const STORAGE_KEY = 'operix_arabian_glory_erp_v2';
+const DRAFT_KEY = 'operix_product_draft_v2';
 
 export type CloudSyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
@@ -53,27 +59,30 @@ export interface ToastMessage {
 
 export const EMPTY_PRODUCT_DRAFT: ProductDraft = {
   sku: '',
+  moldNo: '',
   name: '',
-  category: 'POS Hardware',
-  brand: '',
+  itemType: 'finished_good',
+  category: 'Molded Crates',
+  materialGrade: '',
+  brand: 'Arabian Glory',
+  unitWeight: '',
+  weightUnit: 'g',
   unit: 'Pcs',
   costPrice: '',
   sellingPrice: '',
   currentStock: '',
-  reorderLevel: '5',
+  reorderLevel: '50',
 };
 
 function loadInitialState(): ErpState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      if (validateErpBackup(parsed)) {
-        return parsed;
-      }
+      const normalized = normalizeErpState(JSON.parse(raw));
+      if (normalized) return normalized;
     }
   } catch {
-    // Fallback to seed data
+    // Fallback to Arabian Glory Factory seed data
   }
   return createSeedData();
 }
@@ -118,7 +127,9 @@ interface ErpContextValue {
   deleteProduct: (id: string) => void;
   importProductsBulk: (rows: Omit<Product, 'id' | 'updatedAt'>[]) => number;
   recordStockMovement: (input: StockMovementInput) => void;
+  recordProduction: (input: RecordProductionBatchInput) => ProductionBatch;
   createInvoice: (input: CreateInvoiceInput) => Invoice;
+  updateInvoiceDispatchStatus: (invoiceId: string, status: DispatchStatus) => void;
   addParty: (party: Omit<Party, 'id'>) => Party;
   deleteParty: (id: string) => void;
   addPartyPayment: (input: { partyId: string; amount: number; reference: string; note: string }) => void;
@@ -183,7 +194,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     }, 3400);
   }, []);
 
-  // Firebase Auth listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
@@ -195,7 +205,6 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     return unsub;
   }, []);
 
-  // Firestore real-time sync listeners (strictly gated on authReady & verified user)
   const uid = firebaseUser?.emailVerified ? firebaseUser.uid : null;
 
   useEffect(() => {
@@ -251,9 +260,15 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
                 return {
                   id: d.id,
                   sku: String(data.sku || ''),
+                  moldNo: String(data.moldNo || ''),
                   name: String(data.name || ''),
+                  itemType:
+                    data.itemType === 'raw_material' ? 'raw_material' : 'finished_good',
                   category: String(data.category || 'General'),
-                  brand: String(data.brand || 'Standard'),
+                  materialGrade: String(data.materialGrade || ''),
+                  brand: String(data.brand || 'Arabian Glory'),
+                  unitWeight: Number(data.unitWeight || 0),
+                  weightUnit: data.weightUnit === 'kg' ? 'kg' : 'g',
                   unit: String(data.unit || 'Pcs'),
                   costPrice: Number(data.costPrice || 0),
                   sellingPrice: Number(data.sellingPrice || 0),
@@ -286,7 +301,12 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
                     productId: String(data.productId || ''),
                     productName: String(data.productName || ''),
                     sku: String(data.sku || ''),
+                    moldNo: String(data.moldNo || ''),
                     type: (data.type as StockMovementType) || 'in',
+                    categoryTag:
+                      (data.categoryTag as StockMovement['categoryTag']) || 'adjustment',
+                    shift: data.shift === 'Night' ? ('Night' as const) : ('Morning' as const),
+                    batchNo: String(data.batchNo || ''),
                     quantityDelta: Number(data.quantityDelta || 0),
                     previousStock: Number(data.previousStock || 0),
                     newStock: Number(data.newStock || 0),
@@ -309,7 +329,49 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           )
         );
 
-        // 4. Parties listener
+        // 4. Production batches listener
+        const batchPath = `users/${uid}/productionBatches`;
+        unsubscribers.push(
+          onSnapshot(
+            query(collection(db, batchPath), where('ownerId', '==', uid), limit(200)),
+            (snap) => {
+              const productionBatches: ProductionBatch[] = snap.docs
+                .map((d) => {
+                  const data = d.data();
+                  return {
+                    id: d.id,
+                    batchNumber: String(data.batchNumber || ''),
+                    timestamp: String(data.timestamp || toIsoString(data.createdAt)),
+                    shift: data.shift === 'Night' ? ('Night' as const) : ('Morning' as const),
+                    machineNo: String(data.machineNo || ''),
+                    operatorName: String(data.operatorName || ''),
+                    moldNo: String(data.moldNo || ''),
+                    rawMaterialId: String(data.rawMaterialId || ''),
+                    rawMaterialName: String(data.rawMaterialName || ''),
+                    rawMaterialSku: String(data.rawMaterialSku || ''),
+                    rawMaterialUnit: String(data.rawMaterialUnit || 'Kg'),
+                    rawUsedQty: Number(data.rawUsedQty || 0),
+                    finishedProductId: String(data.finishedProductId || ''),
+                    finishedProductName: String(data.finishedProductName || ''),
+                    finishedProductSku: String(data.finishedProductSku || ''),
+                    finishedProductUnit: String(data.finishedProductUnit || 'Pcs'),
+                    producedQty: Number(data.producedQty || 0),
+                    wastageKg: Number(data.wastageKg || 0),
+                    note: String(data.note || ''),
+                  };
+                })
+                .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+              setState((prev) => ({ ...prev, productionBatches }));
+              setCloudStatus('synced');
+            },
+            (err) => {
+              setCloudStatus('error');
+              handleFirestoreError(err, OperationType.LIST, batchPath);
+            }
+          )
+        );
+
+        // 5. Parties listener
         const partyPath = `users/${uid}/parties`;
         unsubscribers.push(
           onSnapshot(
@@ -337,7 +399,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           )
         );
 
-        // 5. Invoices listener
+        // 6. Invoices listener
         const invPath = `users/${uid}/invoices`;
         unsubscribers.push(
           onSnapshot(
@@ -360,6 +422,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
                     paidAmount: Number(data.paidAmount || 0),
                     dueAmount: Number(data.dueAmount || 0),
                     status: (data.status as Invoice['status']) || 'unpaid',
+                    dispatchStatus: (data.dispatchStatus as DispatchStatus) || 'delivered',
                     note: String(data.note || ''),
                     createdAt: String(data.createdAtClient || toIsoString(data.createdAt)),
                   };
@@ -375,7 +438,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
           )
         );
 
-        // 6. Ledger entries listener
+        // 7. Ledger entries listener
         const ledPath = `users/${uid}/ledgerEntries`;
         unsubscribers.push(
           onSnapshot(
@@ -446,7 +509,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setCloudStatus('syncing');
     await seedFullErpToCloud(uid, stateRef.current);
     setCloudStatus('synced');
-    notify('Synced workspace data to Firebase Firestore', 'success');
+    notify('Synced Arabian Glory Factory data to Firebase Firestore', 'success');
   }, [notify, uid]);
 
   const openQuickAdd = useCallback((productToEdit?: Product | null) => {
@@ -501,14 +564,18 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
                 productId: newProduct.id,
                 productName: newProduct.name,
                 sku: newProduct.sku,
+                moldNo: newProduct.moldNo || '',
                 type: 'in',
+                categoryTag: newProduct.itemType === 'raw_material' ? 'grn' : 'production_output',
+                shift: 'Morning',
+                batchNo: 'OPENING',
                 quantityDelta: newProduct.currentStock,
                 previousStock: 0,
                 newStock: newProduct.currentStock,
                 unitCost: newProduct.costPrice,
                 totalValue:
                   Math.round(newProduct.currentStock * newProduct.costPrice * 100) / 100,
-                referenceNote: 'Initial opening stock',
+                referenceNote: 'Initial opening factory stock',
                 timestamp: now,
               }
             : null;
@@ -557,7 +624,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         products: [...newOnes, ...prev.products],
       }));
       if (uid) void syncBulkProductsCreate(uid, newOnes);
-      notify(`Imported ${newOnes.length} products into catalog`, 'success');
+      notify(`Imported ${newOnes.length} items into catalog`, 'success');
       return newOnes.length;
     },
     [notify, uid]
@@ -576,7 +643,34 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
             : undefined;
         void syncStockMovementBatch(uid, movement, updatedProduct, addedLedger);
       }
-      notify('Stock movement recorded', 'success');
+      notify('Stock ledger entry recorded', 'success');
+    },
+    [notify, uid]
+  );
+
+  const recordProduction = useCallback(
+    (input: RecordProductionBatchInput): ProductionBatch => {
+      const res = recordProductionBatch(stateRef.current, input);
+      setState(res.nextState);
+      if (uid) {
+        const updatedRaw = res.nextState.products.find((p) => p.id === res.batch.rawMaterialId)!;
+        const updatedFinished = res.nextState.products.find(
+          (p) => p.id === res.batch.finishedProductId
+        )!;
+        void syncProductionBatchWrite(
+          uid,
+          res.batch,
+          res.rawMovement,
+          res.finishedMovement,
+          updatedRaw,
+          updatedFinished
+        );
+      }
+      notify(
+        `Batch ${res.batch.batchNumber} logged (+${res.batch.producedQty} ${res.batch.finishedProductUnit})`,
+        'success'
+      );
+      return res.batch;
     },
     [notify, uid]
   );
@@ -600,8 +694,22 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         );
         void syncInvoiceBatch(uid, res.invoice, updatedProducts, newMovements, newLedgerEntries);
       }
-      notify(`Invoice ${res.invoice.invoiceNumber} created`, 'success');
+      notify(`Delivery Note ${res.invoice.invoiceNumber} issued`, 'success');
       return res.invoice;
+    },
+    [notify, uid]
+  );
+
+  const updateInvoiceDispatchStatus = useCallback(
+    (invoiceId: string, status: DispatchStatus) => {
+      setState((prev) => ({
+        ...prev,
+        invoices: prev.invoices.map((inv) =>
+          inv.id === invoiceId ? { ...inv, dispatchStatus: status } : inv
+        ),
+      }));
+      if (uid) void syncInvoiceDispatchStatus(uid, invoiceId, status);
+      notify(`Dispatch status updated to ${status}`, 'success');
     },
     [notify, uid]
   );
@@ -614,7 +722,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
         parties: [created, ...prev.parties],
       }));
       if (uid) void syncPartyCreate(uid, created);
-      notify(`Added ${party.type}: ${party.name}`, 'success');
+      notify(`Added ${party.type === 'customer' ? 'buyer' : 'supplier'}: ${party.name}`, 'success');
       return created;
     },
     [notify, uid]
@@ -665,8 +773,13 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
 
   const restoreBackup = useCallback(
     (backup: ErpState) => {
-      setState(backup);
-      if (uid) void seedFullErpToCloud(uid, backup);
+      const normalized = normalizeErpState(backup);
+      if (!normalized) {
+        notify('Invalid backup format', 'error');
+        return;
+      }
+      setState(normalized);
+      if (uid) void seedFullErpToCloud(uid, normalized);
       notify('Backup restored successfully', 'success');
     },
     [notify, uid]
@@ -677,7 +790,7 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
     setState(fresh);
     clearProductDraft();
     if (uid) void seedFullErpToCloud(uid, fresh);
-    notify('Workspace reset to demo seed data', 'info');
+    notify('Workspace reset to Arabian Glory Factory seed data', 'info');
   }, [clearProductDraft, notify, uid]);
 
   const kpis = useMemo(() => computeDashboardKpis(state), [state]);
@@ -701,7 +814,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       deleteProduct,
       importProductsBulk,
       recordStockMovement,
+      recordProduction,
       createInvoice,
+      updateInvoiceDispatchStatus,
       addParty,
       deleteParty,
       addPartyPayment,
@@ -738,7 +853,9 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
       deleteProduct,
       importProductsBulk,
       recordStockMovement,
+      recordProduction,
       createInvoice,
+      updateInvoiceDispatchStatus,
       addParty,
       deleteParty,
       addPartyPayment,

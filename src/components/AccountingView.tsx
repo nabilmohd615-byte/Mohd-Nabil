@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, FilePlus2, Plus, Printer, Trash2, X } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
-import type { Invoice } from '../types/erp';
+import type { DispatchStatus, Invoice, ShiftType } from '../types/erp';
 import { formatCurrency } from '../utils/erpLogic';
 
 interface DraftLine {
@@ -11,19 +11,26 @@ interface DraftLine {
 }
 
 export function AccountingView() {
-  const { state, kpis, globalSearch, createInvoice } = useErp();
+  const { state, kpis, globalSearch, createInvoice, updateInvoiceDispatchStatus } = useErp();
   const sym = state.settings.currencySymbol;
 
   const customers = state.parties.filter((p) => p.type === 'customer');
-  const availableProducts = state.products.filter((p) => p.currentStock > 0);
+  const finishedAvailable = state.products.filter(
+    (p) => p.itemType === 'finished_good' && p.currentStock > 0
+  );
+  const fallbackAvailable = state.products.filter((p) => p.currentStock > 0);
+  const selectableProducts =
+    finishedAvailable.length > 0 ? finishedAvailable : fallbackAvailable;
 
   const [customerId, setCustomerId] = useState(customers[0]?.id || '');
   const [lines, setLines] = useState<DraftLine[]>(() => {
-    const first = availableProducts[0];
-    return first ? [{ productId: first.id, quantity: 1, unitPrice: first.sellingPrice }] : [];
+    const first = selectableProducts[0];
+    return first ? [{ productId: first.id, quantity: 10, unitPrice: first.sellingPrice }] : [];
   });
   const [discount, setDiscount] = useState('0');
   const [paidAmount, setPaidAmount] = useState('');
+  const [dispatchStatus, setDispatchStatus] = useState<DispatchStatus>('dispatched');
+  const [shift, setShift] = useState<ShiftType>('Morning');
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
@@ -54,11 +61,11 @@ export function AccountingView() {
   const estProfit = totalAmount - totalCost;
 
   const handleAddLine = () => {
-    const fallback = availableProducts[0] || state.products[0];
+    const fallback = selectableProducts[0] || state.products[0];
     if (!fallback) return;
     setLines((prev) => [
       ...prev,
-      { productId: fallback.id, quantity: 1, unitPrice: fallback.sellingPrice },
+      { productId: fallback.id, quantity: 10, unitPrice: fallback.sellingPrice },
     ]);
   };
 
@@ -92,6 +99,8 @@ export function AccountingView() {
         items: lines,
         discount: netDiscount,
         paidAmount: effectivePaid,
+        dispatchStatus,
+        shift,
         note,
       });
       setDiscount('0');
@@ -99,7 +108,7 @@ export function AccountingView() {
       setNote('');
       setViewingInvoice(created);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to create invoice.');
+      setError(err instanceof Error ? err.message : 'Unable to issue delivery note / invoice.');
     }
   };
 
@@ -110,22 +119,23 @@ export function AccountingView() {
       (inv) =>
         inv.invoiceNumber.toLowerCase().includes(q) ||
         inv.customerName.toLowerCase().includes(q) ||
-        inv.status.toLowerCase().includes(q)
+        inv.status.toLowerCase().includes(q) ||
+        inv.dispatchStatus.toLowerCase().includes(q)
     );
   }, [globalSearch, state.invoices]);
 
   return (
     <div className="space-y-6">
-      {/* P&L Summary Strip */}
+      {/* P&L & Dispatch Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Total Sales Revenue</div>
+          <div className="text-xs text-slate-500">Total Dispatch Revenue</div>
           <div className="font-display font-bold text-xl sm:text-2xl text-slate-900 tabular-nums mt-1">
             {formatCurrency(kpis.totalRevenue, sym)}
           </div>
         </div>
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Cost of Goods Sold</div>
+          <div className="text-xs text-slate-500">Cost of Dispatched Goods</div>
           <div className="font-display font-bold text-xl sm:text-2xl text-slate-900 tabular-nums mt-1">
             {formatCurrency(kpis.totalCostOfGoodsSold, sym)}
           </div>
@@ -137,14 +147,14 @@ export function AccountingView() {
           </div>
         </div>
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
-          <div className="text-xs text-slate-500">Receivables Due (Paona)</div>
+          <div className="text-xs text-slate-500">Pending Dispatch Orders</div>
           <div className="font-display font-bold text-xl sm:text-2xl text-amber-700 tabular-nums mt-1">
-            {formatCurrency(kpis.totalReceivables, sym)}
+            {kpis.pendingDispatchCount} ({formatCurrency(kpis.pendingDispatchValue, sym)})
           </div>
         </div>
       </div>
 
-      {/* Invoice Builder + History */}
+      {/* Delivery Note / Invoice Builder + History */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleSubmitInvoice}
@@ -153,13 +163,13 @@ export function AccountingView() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-display font-bold text-base text-slate-900">
-                Create Sales Invoice
+                Create Delivery Note / SAR Invoice
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Automatically deducts inventory & updates customer ledger
+                Deducts Finished Goods stock &amp; updates buyer ledger automatically
               </p>
             </div>
-            <FilePlus2 className="w-5 h-5 text-indigo-600" />
+            <FilePlus2 className="w-5 h-5 text-[#16324f]" />
           </div>
 
           {error && (
@@ -170,13 +180,13 @@ export function AccountingView() {
 
           <div>
             <label htmlFor="inv-customer" className="block text-xs font-medium text-slate-700 mb-1">
-              Customer
+              Buyer / Distributor
             </label>
             <select
               id="inv-customer"
               value={customerId}
               onChange={(e) => setCustomerId(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
             >
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -188,11 +198,11 @@ export function AccountingView() {
 
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-700">Line Items</span>
+              <span className="text-xs font-medium text-slate-700">Finished Goods Items</span>
               <button
                 type="button"
                 onClick={handleAddLine}
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Item
@@ -206,16 +216,16 @@ export function AccountingView() {
                   key={idx}
                   className="p-3 rounded-xl bg-white/80 border border-slate-200/80 space-y-2"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <select
                       aria-label={`Line ${idx + 1} product`}
                       value={line.productId}
                       onChange={(e) => handleUpdateLine(idx, { productId: e.target.value })}
-                      className="flex-1 h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                      className="flex-1 min-w-0 w-full h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                     >
                       {state.products.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} (Avail: {p.currentStock})
+                          {p.name} {p.moldNo ? `(${p.moldNo})` : ''} · Avail: {p.currentStock} {p.unit}
                         </option>
                       ))}
                     </select>
@@ -237,7 +247,7 @@ export function AccountingView() {
                       <input
                         type="number"
                         min="1"
-                        max={prod?.currentStock || 9999}
+                        max={prod?.currentStock || 99999}
                         value={line.quantity}
                         onChange={(e) =>
                           handleUpdateLine(idx, { quantity: Number(e.target.value) || 0 })
@@ -247,7 +257,7 @@ export function AccountingView() {
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-0.5">
-                        Unit Price ({sym})
+                        Unit Price ({sym.trim()})
                       </label>
                       <input
                         type="number"
@@ -274,8 +284,40 @@ export function AccountingView() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
+              <label htmlFor="inv-dispatch-status" className="block text-xs font-medium text-slate-700 mb-1">
+                Dispatch Status
+              </label>
+              <select
+                id="inv-dispatch-status"
+                value={dispatchStatus}
+                onChange={(e) => setDispatchStatus(e.target.value as DispatchStatus)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+              >
+                <option value="pending">Pending Loading</option>
+                <option value="dispatched">Dispatched (In Transit)</option>
+                <option value="delivered">Delivered</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="inv-shift" className="block text-xs font-medium text-slate-700 mb-1">
+                Dispatch Shift
+              </label>
+              <select
+                id="inv-shift"
+                value={shift}
+                onChange={(e) => setShift(e.target.value as ShiftType)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+              >
+                <option value="Morning">Morning</option>
+                <option value="Night">Night</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
               <label htmlFor="inv-discount" className="block text-xs font-medium text-slate-700 mb-1">
-                Discount ({sym})
+                Discount ({sym.trim()})
               </label>
               <input
                 id="inv-discount"
@@ -291,12 +333,12 @@ export function AccountingView() {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="inv-paid" className="text-xs font-medium text-slate-700">
-                  Paid Amount ({sym})
+                  Paid Amount ({sym.trim()})
                 </label>
                 <button
                   type="button"
                   onClick={() => setPaidAmount('0')}
-                  className="text-[11px] text-indigo-600 hover:underline"
+                  className="text-[11px] text-teal-700 hover:underline cursor-pointer"
                 >
                   Credit (Due)
                 </button>
@@ -316,14 +358,14 @@ export function AccountingView() {
 
           <div>
             <label htmlFor="inv-note" className="block text-xs font-medium text-slate-700 mb-1">
-              Invoice Note
+              Truck / Delivery Note Details
             </label>
             <input
               id="inv-note"
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Payment terms or delivery details"
+              placeholder="Gate pass, truck plate, or 30-day credit terms"
               className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
             />
           </div>
@@ -342,7 +384,7 @@ export function AccountingView() {
               </span>
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>Due Balance (Paona)</span>
+              <span>Buyer Balance Due</span>
               <span className="font-mono-num font-semibold text-amber-700">
                 {formatCurrency(dueAmount, sym)}
               </span>
@@ -351,21 +393,21 @@ export function AccountingView() {
 
           <button
             type="submit"
-            className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
+            className="w-full h-10 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
           >
-            Issue Invoice & Deduct Stock
+            Issue Delivery Note &amp; Deduct Stock
           </button>
         </form>
 
-        {/* Invoices Table */}
+        {/* Dispatch & Invoices Table */}
         <div className="xl:col-span-7 glass-panel rounded-2xl overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200/75 flex items-center justify-between">
             <div>
               <h2 className="font-display font-bold text-base text-slate-900">
-                Invoices & Billing Ledger
+                Delivery Notes &amp; SAR Billing Ledger
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                {filteredInvoices.length} invoices recorded
+                {filteredInvoices.length} dispatch orders &amp; invoices recorded
               </p>
             </div>
           </div>
@@ -374,13 +416,12 @@ export function AccountingView() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                  <th className="text-left font-medium px-6 py-3">Invoice</th>
-                  <th className="text-left font-medium px-4 py-3">Customer</th>
-                  <th className="text-right font-medium px-4 py-3">Total</th>
-                  <th className="text-right font-medium px-4 py-3">Profit</th>
-                  <th className="text-right font-medium px-4 py-3">Due</th>
-                  <th className="text-left font-medium px-4 py-3">Status</th>
-                  <th className="text-right font-medium px-6 py-3">View</th>
+                  <th className="text-left font-medium px-6 py-3">Delivery Note</th>
+                  <th className="text-left font-medium px-4 py-3">Buyer</th>
+                  <th className="text-right font-medium px-4 py-3">Total · Due</th>
+                  <th className="text-left font-medium px-4 py-3">Payment</th>
+                  <th className="text-left font-medium px-4 py-3">Dispatch</th>
+                  <th className="text-right font-medium px-6 py-3">Print</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60">
@@ -398,14 +439,15 @@ export function AccountingView() {
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-slate-800">{inv.customerName}</td>
-                    <td className="px-4 py-3.5 text-right font-mono-num font-medium text-slate-900">
-                      {formatCurrency(inv.totalAmount, sym)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono-num text-teal-700">
-                      {formatCurrency(inv.profitMargin, sym)}
-                    </td>
-                    <td className="px-4 py-3.5 text-right font-mono-num text-amber-700">
-                      {formatCurrency(inv.dueAmount, sym)}
+                    <td className="px-4 py-3.5 text-right font-mono-num whitespace-nowrap">
+                      <div className="font-medium text-slate-900">
+                        {formatCurrency(inv.totalAmount, sym)}
+                      </div>
+                      {inv.dueAmount > 0 && (
+                        <div className="text-[11px] text-amber-700">
+                          Due: {formatCurrency(inv.dueAmount, sym)}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3.5">
                       <span
@@ -420,12 +462,32 @@ export function AccountingView() {
                         {inv.status}
                       </span>
                     </td>
+                    <td className="px-4 py-3.5">
+                      <select
+                        aria-label={`Dispatch status for ${inv.invoiceNumber}`}
+                        value={inv.dispatchStatus || 'delivered'}
+                        onChange={(e) =>
+                          updateInvoiceDispatchStatus(inv.id, e.target.value as DispatchStatus)
+                        }
+                        className={`h-8 px-2 rounded-lg border text-xs font-medium bg-white cursor-pointer ${
+                          inv.dispatchStatus === 'delivered'
+                            ? 'border-teal-200 text-teal-800'
+                            : inv.dispatchStatus === 'dispatched'
+                              ? 'border-sky-200 text-[#16324f]'
+                              : 'border-amber-200 text-amber-800'
+                        }`}
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="dispatched">Dispatched</option>
+                        <option value="delivered">Delivered</option>
+                      </select>
+                    </td>
                     <td className="px-6 py-3.5 text-right">
                       <button
                         type="button"
                         onClick={() => setViewingInvoice(inv)}
                         aria-label={`View ${inv.invoiceNumber}`}
-                        className="p-2 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+                        className="p-2 rounded-lg text-slate-500 hover:text-[#16324f] hover:bg-slate-100 transition-colors cursor-pointer"
                       >
                         <Eye className="w-4 h-4" />
                       </button>
@@ -438,7 +500,7 @@ export function AccountingView() {
         </div>
       </div>
 
-      {/* Printable Invoice Receipt Modal */}
+      {/* Printable Delivery Note / Invoice Modal */}
       {viewingInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div
@@ -457,7 +519,8 @@ export function AccountingView() {
                   {state.settings.companyName}
                 </div>
                 <div className="text-xs text-slate-500 mt-1">
-                  Invoice <span className="font-mono-num font-semibold">{viewingInvoice.invoiceNumber}</span> ·{' '}
+                  Delivery Note / Invoice{' '}
+                  <span className="font-mono-num font-semibold">{viewingInvoice.invoiceNumber}</span> ·{' '}
                   {new Date(viewingInvoice.createdAt).toLocaleString('en-US')}
                 </div>
               </div>
@@ -473,7 +536,7 @@ export function AccountingView() {
                 <button
                   type="button"
                   onClick={() => setViewingInvoice(null)}
-                  aria-label="Close invoice preview"
+                  aria-label="Close delivery note preview"
                   className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
                 >
                   <X className="w-4 h-4" />
@@ -481,15 +544,23 @@ export function AccountingView() {
               </div>
             </div>
 
-            <div className="text-sm">
-              <div className="text-xs text-slate-500">Billed To</div>
-              <div className="font-semibold text-slate-900">{viewingInvoice.customerName}</div>
+            <div className="flex items-center justify-between text-sm">
+              <div>
+                <div className="text-xs text-slate-500">Buyer / Distributor</div>
+                <div className="font-semibold text-slate-900">{viewingInvoice.customerName}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-slate-500">Dispatch Status</div>
+                <div className="font-medium capitalize text-teal-700">
+                  {viewingInvoice.dispatchStatus}
+                </div>
+              </div>
             </div>
 
             <table className="w-full text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="text-left py-2 font-medium">Item</th>
+                  <th className="text-left py-2 font-medium">Plastic Product</th>
                   <th className="text-right py-2 font-medium">Qty</th>
                   <th className="text-right py-2 font-medium">Price</th>
                   <th className="text-right py-2 font-medium">Total</th>
