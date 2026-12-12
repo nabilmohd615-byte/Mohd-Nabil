@@ -1,27 +1,78 @@
-import { useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { AccountingView } from './components/AccountingView';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { DashboardView } from './components/DashboardView';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { InventoryView } from './components/InventoryView';
 import { LoginLockScreen } from './components/LoginLockScreen';
-import { PartiesView } from './components/PartiesView';
-import { ProductionView } from './components/ProductionView';
-import { ProductsView } from './components/ProductsView';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { QuickAddProductModal } from './components/QuickAddProductModal';
 import { QuickRestockModal } from './components/QuickRestockModal';
-import { ReportsView } from './components/ReportsView';
-import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { ToastContainer } from './components/ToastContainer';
 import { TopHeader } from './components/TopHeader';
-import { XlsxVaultView } from './components/XlsxVaultView';
 import { ErpProvider, useErp } from './context/ErpContext';
 import { isSessionUnlocked, setSessionUnlocked } from './utils/authLock';
+
+const loadProductsView = () =>
+  import('./components/ProductsView').then((m) => ({ default: m.ProductsView }));
+const loadProductionView = () =>
+  import('./components/ProductionView').then((m) => ({ default: m.ProductionView }));
+const loadInventoryView = () =>
+  import('./components/InventoryView').then((m) => ({ default: m.InventoryView }));
+const loadAccountingView = () =>
+  import('./components/AccountingView').then((m) => ({ default: m.AccountingView }));
+const loadPartiesView = () =>
+  import('./components/PartiesView').then((m) => ({ default: m.PartiesView }));
+const loadReportsView = () =>
+  import('./components/ReportsView').then((m) => ({ default: m.ReportsView }));
+const loadSettingsView = () =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }));
+const loadXlsxVaultView = () =>
+  import('./components/XlsxVaultView').then((m) => ({ default: m.XlsxVaultView }));
+
+const ProductsView = lazy(loadProductsView);
+const ProductionView = lazy(loadProductionView);
+const InventoryView = lazy(loadInventoryView);
+const AccountingView = lazy(loadAccountingView);
+const PartiesView = lazy(loadPartiesView);
+const ReportsView = lazy(loadReportsView);
+const SettingsView = lazy(loadSettingsView);
+const XlsxVaultView = lazy(loadXlsxVaultView);
+
+function SectionSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading section">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="h-24 rounded-2xl bg-white/70 border border-slate-200/70" />
+        <div className="h-24 rounded-2xl bg-white/70 border border-slate-200/70" />
+        <div className="h-24 rounded-2xl bg-white/70 border border-slate-200/70 hidden lg:block" />
+      </div>
+      <div className="h-64 rounded-2xl bg-white/70 border border-slate-200/70" />
+    </div>
+  );
+}
 
 function OperixShell({ onLock }: { onLock: () => void }) {
   const { activeSection } = useErp();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Idle-prefetch all route chunks right after shell mounts so every nav click is instantaneous
+  useEffect(() => {
+    const warmAll = () => {
+      void Promise.all([
+        loadProductsView(),
+        loadProductionView(),
+        loadInventoryView(),
+        loadAccountingView(),
+        loadPartiesView(),
+        loadReportsView(),
+        loadSettingsView(),
+        loadXlsxVaultView(),
+      ]);
+    };
+
+    const timer = globalThis.setTimeout(warmAll, 40);
+    return () => globalThis.clearTimeout(timer);
+  }, []);
 
   const renderSection = () => {
     switch (activeSection) {
@@ -47,7 +98,7 @@ function OperixShell({ onLock }: { onLock: () => void }) {
   };
 
   return (
-    <div className="min-h-screen flex text-slate-900">
+    <div className="min-h-dvh flex text-slate-900">
       <Sidebar
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -59,21 +110,15 @@ function OperixShell({ onLock }: { onLock: () => void }) {
           onLock={onLock}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeSection}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            >
-              {renderSection()}
-            </motion.div>
-          </AnimatePresence>
+        <main className="flex-1 px-3.5 py-4 sm:p-5 lg:p-6 pb-20 lg:pb-7 max-w-[1440px] w-full mx-auto">
+          <div key={activeSection} className="view-enter">
+            <Suspense fallback={<SectionSkeleton />}>{renderSection()}</Suspense>
+          </div>
         </main>
       </div>
 
+      <MobileBottomNav onOpenMore={() => setMobileMenuOpen(true)} />
+      <OfflineIndicator />
       <QuickAddProductModal />
       <QuickRestockModal />
       <ToastContainer />

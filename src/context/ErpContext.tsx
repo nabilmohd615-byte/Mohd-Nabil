@@ -175,11 +175,21 @@ export function ErpProvider({ children }: { children: React.ReactNode }) {
   const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>('local');
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota issues cleanly
-    }
+    const persist = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateRef.current));
+      } catch {
+        // Ignore quota issues cleanly
+      }
+    };
+    const timer = window.setTimeout(persist, 260);
+    window.addEventListener('pagehide', persist);
+    window.addEventListener('beforeunload', persist);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', persist);
+      window.removeEventListener('beforeunload', persist);
+    };
   }, [state]);
 
   const dismissToast = useCallback((id: string) => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -37,6 +37,7 @@ function getMovementTagLabel(tag: MovementCategoryTag, type: StockMovementType):
 export function InventoryView() {
   const { state, kpis, globalSearch, recordStockMovement, notify } = useErp();
   const sym = state.settings.currencySymbol;
+  const deferredSearch = useDeferredValue(globalSearch);
 
   const [movType, setMovType] = useState<StockMovementType>('in');
   const [productId, setProductId] = useState(state.products[0]?.id || '');
@@ -123,7 +124,7 @@ export function InventoryView() {
   };
 
   const filteredMovements = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return state.stockMovements.filter((m) => {
       if (logFilter !== 'all' && m.type !== logFilter) return false;
       if (!q) return true;
@@ -136,7 +137,7 @@ export function InventoryView() {
         (m.partyName && m.partyName.toLowerCase().includes(q))
       );
     });
-  }, [globalSearch, logFilter, state.stockMovements]);
+  }, [deferredSearch, logFilter, state.stockMovements]);
 
   const handleExportLogsCsv = () => {
     const headers = ['Timestamp', 'Shift', 'BatchOrRefNo', 'SKU', 'MoldNo', 'Item', 'Tag', 'Delta', 'Previous', 'NewBalance', 'Value', 'Reference'];
@@ -161,34 +162,34 @@ export function InventoryView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Factory Valuation Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
           <div className="text-xs text-slate-500">Raw Materials on Hand</div>
-          <div className="font-display font-bold text-2xl text-teal-700 tabular-nums mt-1">
+          <div className="font-display font-bold text-xl sm:text-2xl text-teal-700 tabular-nums mt-1">
             {kpis.rawMaterialKg.toLocaleString()} Kg ({kpis.rawMaterialTons} T)
           </div>
         </div>
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
           <div className="text-xs text-slate-500">Finished Plastic Units</div>
-          <div className="font-display font-bold text-2xl text-slate-900 tabular-nums mt-1">
+          <div className="font-display font-bold text-xl sm:text-2xl text-slate-900 tabular-nums mt-1">
             {kpis.finishedGoodsUnits.toLocaleString()} Units
           </div>
         </div>
         <div className="glass-panel rounded-2xl p-4 sm:p-5">
           <div className="text-xs text-slate-500">Total Inventory Cost Value</div>
-          <div className="font-display font-bold text-2xl text-[#16324f] tabular-nums mt-1">
+          <div className="font-display font-bold text-xl sm:text-2xl text-[#16324f] tabular-nums mt-1">
             {formatCurrency(kpis.costValuation, sym)}
           </div>
         </div>
       </div>
 
       {/* Record Movement Form + Audit Log */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <form
           onSubmit={handleSubmit}
-          className="xl:col-span-4 glass-panel rounded-2xl p-5 sm:p-6 space-y-4"
+          className="xl:col-span-4 glass-panel rounded-2xl p-4 sm:p-6 space-y-4"
         >
           <div>
             <h2 className="font-display font-bold text-base text-slate-900">
@@ -215,7 +216,7 @@ export function InventoryView() {
                   setPartyId('');
                   setError('');
                 }}
-                className={`py-2 px-2 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                className={`min-h-[38px] py-1.5 px-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                   movType === tab.id
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -240,7 +241,7 @@ export function InventoryView() {
               id="mov-product"
               value={selectedProduct?.id || ''}
               onChange={(e) => setProductId(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
             >
               {state.products.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -294,7 +295,7 @@ export function InventoryView() {
                 step="any"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
               />
             </div>
 
@@ -309,7 +310,7 @@ export function InventoryView() {
                 step="0.01"
                 value={unitCost}
                 onChange={(e) => setUnitCost(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
               />
             </div>
           </div>
@@ -323,7 +324,7 @@ export function InventoryView() {
                 id="mov-shift"
                 value={shift}
                 onChange={(e) => setShift(e.target.value as ShiftType)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
               >
                 <option value="Morning">Morning</option>
                 <option value="Night">Night</option>
@@ -339,7 +340,7 @@ export function InventoryView() {
                 value={batchNo}
                 onChange={(e) => setBatchNo(e.target.value)}
                 placeholder="GRN-409"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num"
               />
             </div>
           </div>
@@ -353,7 +354,7 @@ export function InventoryView() {
                 id="mov-party"
                 value={partyId}
                 onChange={(e) => setPartyId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
               >
                 <option value="">Internal / Direct Factory Entry</option>
                 {(movType === 'in' ? suppliers : customers).map((p) => (
@@ -374,7 +375,7 @@ export function InventoryView() {
               type="datetime-local"
               value={dateTime}
               onChange={(e) => setDateTime(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-mono-num"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm sm:text-xs font-mono-num"
             />
           </div>
 
@@ -388,13 +389,13 @@ export function InventoryView() {
               value={referenceNote}
               onChange={(e) => setReferenceNote(e.target.value)}
               placeholder="e.g., SABIC Lot #782, Rejected short-shot pieces"
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
             />
           </div>
 
           <button
             type="submit"
-            className={`w-full h-10 rounded-xl text-white text-sm font-medium shadow-xs transition-colors cursor-pointer ${
+            className={`w-full h-11 rounded-xl text-white text-sm font-medium shadow-xs transition-colors cursor-pointer ${
               movType === 'in'
                 ? 'bg-teal-600 hover:bg-teal-700'
                 : movType === 'out'
@@ -410,9 +411,9 @@ export function InventoryView() {
           </button>
         </form>
 
-        {/* Complete Audit Trail */}
+        {/* Complete Audit Trail (Mobile Cards + Laptop Table) */}
         <div className="xl:col-span-8 glass-panel rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display font-bold text-base text-slate-900">
                 Complete Stock Audit Trail
@@ -423,7 +424,7 @@ export function InventoryView() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl">
+              <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto no-scrollbar">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -436,7 +437,7 @@ export function InventoryView() {
                     key={t.id}
                     type="button"
                     onClick={() => setLogFilter(t.id)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
                       logFilter === t.id
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -449,7 +450,7 @@ export function InventoryView() {
               <button
                 type="button"
                 onClick={handleExportLogsCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 CSV
@@ -462,78 +463,147 @@ export function InventoryView() {
               No stock movements match the current filter.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                    <th className="text-left font-medium px-6 py-3">Date · Shift</th>
-                    <th className="text-left font-medium px-4 py-3">Item · Batch / Mold</th>
-                    <th className="text-left font-medium px-4 py-3">Activity</th>
-                    <th className="text-right font-medium px-4 py-3">Change</th>
-                    <th className="text-right font-medium px-4 py-3">Balance</th>
-                    <th className="text-left font-medium px-6 py-3">Reference</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60">
-                  {filteredMovements.map((mov) => (
-                    <tr key={mov.id} className="hover:bg-white/70 transition-colors">
-                      <td className="px-6 py-3 text-xs font-mono-num text-slate-500 whitespace-nowrap">
-                        <div className="text-slate-800 font-medium">
-                          {new Date(mov.timestamp).toLocaleString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+            <>
+              <div className="md:hidden divide-y divide-slate-200/70">
+                {filteredMovements.map((mov) => (
+                  <div key={mov.id} className="p-4 space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900 truncate">
+                          {mov.productName}
                         </div>
-                        <div className="text-slate-400">{mov.shift} Shift</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-900">{mov.productName}</div>
-                        <div className="text-xs text-slate-500 font-mono-num">
+                        <div className="text-xs text-slate-500 font-mono-num truncate">
                           {mov.sku}
                           {mov.batchNo ? ` · ${mov.batchNo}` : ''}
                           {mov.moldNo ? ` · ${mov.moldNo}` : ''}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div
+                          className={`font-mono-num font-bold text-sm ${
+                            mov.quantityDelta > 0 ? 'text-teal-700' : 'text-rose-700'
+                          }`}
+                        >
+                          {mov.quantityDelta > 0 ? `+${mov.quantityDelta}` : mov.quantityDelta}
+                        </div>
+                        <div className="text-[11px] font-mono-num text-slate-500">
+                          Bal: <strong className="text-slate-800">{mov.newStock}</strong>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span>
                         {mov.type === 'in' && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-700">
+                          <span className="inline-flex items-center gap-1 font-medium text-teal-700">
                             <ArrowDownLeft className="w-3.5 h-3.5" />
                             {getMovementTagLabel(mov.categoryTag, mov.type)}
                           </span>
                         )}
                         {mov.type === 'out' && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-[#16324f]">
+                          <span className="inline-flex items-center gap-1 font-medium text-[#16324f]">
                             <ArrowUpRight className="w-3.5 h-3.5" />
                             {getMovementTagLabel(mov.categoryTag, mov.type)}
                           </span>
                         )}
                         {mov.type === 'adjustment' && (
-                          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                          <span className="inline-flex items-center gap-1 font-medium text-amber-700">
                             <SlidersHorizontal className="w-3.5 h-3.5" />
                             {getMovementTagLabel(mov.categoryTag, mov.type)}
                           </span>
                         )}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-mono-num font-semibold whitespace-nowrap ${
-                          mov.quantityDelta > 0 ? 'text-teal-700' : 'text-rose-700'
-                        }`}
-                      >
-                        {mov.quantityDelta > 0 ? `+${mov.quantityDelta}` : mov.quantityDelta}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono-num text-xs text-slate-600 whitespace-nowrap">
-                        {mov.previousStock} → <strong className="text-slate-900">{mov.newStock}</strong>
-                      </td>
-                      <td className="px-6 py-3 text-xs text-slate-600 max-w-xs truncate">
-                        {mov.referenceNote}
-                      </td>
+                      </span>
+                      <span className="text-[11px] font-mono-num text-slate-500">
+                        {mov.shift} ·{' '}
+                        {new Date(mov.timestamp).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+
+                    {mov.referenceNote && (
+                      <div className="text-xs text-slate-600 truncate">{mov.referenceNote}</div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
+                      <th className="text-left font-medium px-4 py-3">Date · Shift</th>
+                      <th className="text-left font-medium px-3 py-3">Item · Batch / Mold</th>
+                      <th className="text-left font-medium px-3 py-3">Activity</th>
+                      <th className="text-right font-medium px-3 py-3">Change</th>
+                      <th className="text-right font-medium px-3 py-3">Balance</th>
+                      <th className="text-left font-medium px-4 py-3 hidden 2xl:table-cell">Reference</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60">
+                    {filteredMovements.map((mov) => (
+                      <tr key={mov.id} className="hover:bg-white/70 transition-colors">
+                        <td className="px-4 py-3 text-xs font-mono-num text-slate-500 whitespace-nowrap">
+                          <div className="text-slate-800 font-medium">
+                            {new Date(mov.timestamp).toLocaleString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </div>
+                          <div className="text-slate-400">{mov.shift} Shift</div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="font-medium text-slate-900">{mov.productName}</div>
+                          <div className="text-xs text-slate-500 font-mono-num">
+                            {mov.sku}
+                            {mov.batchNo ? ` · ${mov.batchNo}` : ''}
+                            {mov.moldNo ? ` · ${mov.moldNo}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          {mov.type === 'in' && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-700">
+                              <ArrowDownLeft className="w-3.5 h-3.5" />
+                              {getMovementTagLabel(mov.categoryTag, mov.type)}
+                            </span>
+                          )}
+                          {mov.type === 'out' && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-[#16324f]">
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                              {getMovementTagLabel(mov.categoryTag, mov.type)}
+                            </span>
+                          )}
+                          {mov.type === 'adjustment' && (
+                            <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                              <SlidersHorizontal className="w-3.5 h-3.5" />
+                              {getMovementTagLabel(mov.categoryTag, mov.type)}
+                            </span>
+                          )}
+                        </td>
+                        <td
+                          className={`px-3 py-3 text-right font-mono-num font-semibold whitespace-nowrap ${
+                            mov.quantityDelta > 0 ? 'text-teal-700' : 'text-rose-700'
+                          }`}
+                        >
+                          {mov.quantityDelta > 0 ? `+${mov.quantityDelta}` : mov.quantityDelta}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num text-xs text-slate-600 whitespace-nowrap">
+                          {mov.previousStock} → <strong className="text-slate-900">{mov.newStock}</strong>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 max-w-xs truncate hidden 2xl:table-cell">
+                          {mov.referenceNote}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>

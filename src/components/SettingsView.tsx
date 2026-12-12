@@ -3,14 +3,19 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  Copy,
   Download,
+  ExternalLink,
   LogIn,
   LogOut,
   RefreshCw,
   Save,
+  Share2,
+  Smartphone,
   Upload,
 } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 import { downloadFile } from '../utils/download';
 import { productsToCsv, validateErpBackup } from '../utils/erpLogic';
 
@@ -40,6 +45,43 @@ export function SettingsView() {
   const [currencyCode, setCurrencyCode] = useState(state.settings.currencyCode);
   const [showBanner, setShowBanner] = useState(state.settings.showLandingBanner);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const { isInstallable, isInstalled, install } = usePWAInstall();
+  const appUrl = typeof window !== 'undefined' ? window.location.origin : '';
+
+  const handleInstallAndroidApp = async () => {
+    if (isInstallable) {
+      const ok = await install();
+      if (ok) notify('Operix Android App installed on your device!', 'success');
+      return;
+    }
+    notify('In Android Chrome: tap ⋮ Menu → Install app / Add to Home screen', 'info');
+  };
+
+  const handleCopyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(appUrl);
+      notify('App link copied! Paste in Chrome on your phone or PWABuilder.', 'success');
+    } catch {
+      notify('Copy failed — copy the URL from your browser address bar.', 'error');
+    }
+  };
+
+  const handleShareApp = async () => {
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Operix — Arabian Glory Factory ERP',
+          text: 'Install Operix Factory ERP on your Android device',
+          url: appUrl,
+        });
+        return;
+      } catch {
+        // User canceled or share unsupported; fall back to copy
+      }
+    }
+    await handleCopyUrl();
+  };
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,13 +128,88 @@ export function SettingsView() {
   const isCloudConnected = Boolean(firebaseUser?.emailVerified);
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-5 sm:space-y-6">
+      {/* Android App Install & Shareable APK Export */}
+      <div className="glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+              <Smartphone className="w-5 h-5 text-teal-700 shrink-0" />
+              Android App Install &amp; APK Export
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Install Operix directly onto Android with offline support, share the app link to your phone, or generate a shareable <code>.apk</code> installer from your published URL.
+            </p>
+          </div>
+          {isInstalled && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-teal-50 border border-teal-200 text-teal-800 text-xs font-medium shrink-0">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              Installed Mode
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5">
+          {!isInstalled && (
+            <button
+              type="button"
+              onClick={() => void handleInstallAndroidApp()}
+              className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              {isInstallable ? 'Install Android App Now' : 'Install on Android Phone'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleShareApp()}
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Share2 className="w-4 h-4 text-teal-300 shrink-0" />
+            Share App to Device
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyUrl()}
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5 shrink-0" />
+            Copy App URL
+          </button>
+        </div>
+
+        <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3.5 sm:p-4 space-y-2 text-xs text-slate-600">
+          <div className="font-semibold text-slate-800">
+            How to Download &amp; Share a Standalone Android .APK File:
+          </div>
+          <ol className="list-decimal pl-4 space-y-1">
+            <li>
+              Publish/Share your Operix app and copy your public URL (
+              <span className="font-mono-num text-slate-800 break-all">{appUrl}</span>).
+            </li>
+            <li>
+              Open{' '}
+              <a
+                href={`https://www.pwabuilder.com/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
+              >
+                PWABuilder.com
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              , paste your published URL, click <strong>Package for Stores → Android</strong>, and download the generated <code>.apk</code> package to share via WhatsApp, Drive, or Bluetooth.
+            </li>
+          </ol>
+        </div>
+      </div>
+
       {/* Firebase Cloud Database & Sync */}
-      <div className="glass-panel rounded-2xl p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
-              <Cloud className="w-5 h-5 text-teal-700" />
+      <div className="glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <h2 className="font-display font-bold text-base sm:text-lg text-slate-900 flex items-center gap-2">
+              <Cloud className="w-5 h-5 text-teal-700 shrink-0" />
               Firebase Cloud Database &amp; Sync
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -134,9 +251,9 @@ export function SettingsView() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1 text-xs">
-            <div className="font-semibold text-slate-800">
+        <div className="rounded-xl bg-slate-50/90 border border-slate-200/80 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+          <div className="space-y-1 text-xs min-w-0">
+            <div className="font-semibold text-slate-800 truncate">
               {isCloudConnected
                 ? `Signed in as ${firebaseUser?.email || firebaseUser?.displayName || 'Google Account'}`
                 : 'Offline Local Mode (Browser Storage Active)'}
@@ -146,31 +263,31 @@ export function SettingsView() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 w-full sm:w-auto">
             {isCloudConnected ? (
               <>
                 <button
                   type="button"
                   onClick={() => void pushLocalToCloud()}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                  className="flex-1 sm:flex-none min-h-[40px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <RefreshCw className="w-3.5 h-3.5 text-teal-300" />
-                  Push Local Data to Cloud
+                  Push to Cloud
                 </button>
                 <button
                   type="button"
                   onClick={() => void signOutGoogle()}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  className="flex-1 sm:flex-none min-h-[40px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  Disconnect Google
+                  Disconnect
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={() => void signInWithGoogle()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
               >
                 <LogIn className="w-4 h-4 text-teal-300" />
                 Sign in with Google to Sync
@@ -180,9 +297,9 @@ export function SettingsView() {
         </div>
       </div>
 
-      <form onSubmit={handleSaveSettings} className="glass-panel rounded-2xl p-6 space-y-5">
+      <form onSubmit={handleSaveSettings} className="glass-panel rounded-2xl p-4 sm:p-6 space-y-5">
         <div>
-          <h2 className="font-display font-bold text-lg text-slate-900">
+          <h2 className="font-display font-bold text-base sm:text-lg text-slate-900">
             Factory Workspace &amp; Localization Settings
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -200,7 +317,7 @@ export function SettingsView() {
               type="text"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
             />
           </div>
 
@@ -212,7 +329,7 @@ export function SettingsView() {
               id="set-currency"
               value={currencyCode}
               onChange={(e) => setCurrencyCode(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+              className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -228,15 +345,15 @@ export function SettingsView() {
             type="checkbox"
             checked={showBanner}
             onChange={(e) => setShowBanner(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+            className="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600 shrink-0"
           />
-          Show Operix corporate hero banner on Dashboard landing page
+          <span>Show Operix corporate hero banner on Dashboard landing page</span>
         </label>
 
         <div className="pt-1">
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[42px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
           >
             <Save className="w-4 h-4 text-teal-300" />
             Save Preferences
@@ -245,9 +362,9 @@ export function SettingsView() {
       </form>
 
       {/* Data Backup & Restore */}
-      <div className="glass-panel rounded-2xl p-6 space-y-5">
+      <div className="glass-panel rounded-2xl p-4 sm:p-6 space-y-5">
         <div>
-          <h2 className="font-display font-bold text-lg text-slate-900">
+          <h2 className="font-display font-bold text-base sm:text-lg text-slate-900">
             Data Backup, Export &amp; Restore
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -255,19 +372,19 @@ export function SettingsView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer"
+            className="flex-1 sm:flex-none min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            Download Full JSON Backup
+            Download JSON Backup
           </button>
           <button
             type="button"
             onClick={handleExportProductsCsv}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
+            className="flex-1 sm:flex-none min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Export Catalog CSV
@@ -284,7 +401,7 @@ export function SettingsView() {
             accept=".json,application/json"
             onChange={handleRestoreJson}
             aria-label="Restore JSON backup file"
-            className="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-slate-200 file:text-xs file:font-medium file:bg-white file:text-slate-700 hover:file:bg-slate-100"
+            className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-slate-200 file:text-xs file:font-medium file:bg-white file:text-slate-700 hover:file:bg-slate-100"
           />
         </div>
 
@@ -295,7 +412,7 @@ export function SettingsView() {
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-medium transition-colors cursor-pointer"
+            className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-medium transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Reset Factory Seed Data
@@ -304,16 +421,16 @@ export function SettingsView() {
       </div>
 
       {confirmReset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
           <div
             onClick={() => setConfirmReset(false)}
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40"
           />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-confirm-title"
-            className="relative z-10 w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4"
+            className="relative z-10 w-full max-w-sm rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 pb-safe"
           >
             <h3 id="reset-confirm-title" className="font-display font-bold text-base text-slate-900">
               Reset Workspace Data?
@@ -325,7 +442,7 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700"
+                className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700"
               >
                 Cancel
               </button>
@@ -335,7 +452,7 @@ export function SettingsView() {
                   resetToDemoData();
                   setConfirmReset(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium"
+                className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium"
               >
                 Confirm Reset
               </button>

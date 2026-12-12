@@ -138,23 +138,23 @@ export function ReportsView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* P&L & Production Overview */}
-      <div className="glass-panel rounded-2xl p-6 space-y-5">
+      <div className="glass-panel rounded-2xl p-4 sm:p-6 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display font-bold text-lg text-slate-900">
-              Factory Profit &amp; Loss, Production &amp; Valuation Summary
+            <h2 className="font-display font-bold text-base sm:text-lg text-slate-900">
+              Factory Profit &amp; Loss, Production &amp; Valuation
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Calculated from SAR dispatch invoices, polymer cost of goods, and molding batch output
+              Calculated from SAR dispatch invoices, polymer cost of goods, and molding output
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleExportInvoicesCsv}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+              className="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Sales P&amp;L CSV
@@ -162,76 +162,100 @@ export function ReportsView() {
             <button
               type="button"
               onClick={handleExportJsonBackup}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium cursor-pointer"
+              className="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-teal-300" />
-              Export Full JSON Backup
+              Export JSON
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-xl bg-white/75 border border-slate-200/80">
-            <div className="text-xs text-slate-500">Gross Dispatch Revenue</div>
-            <div className="font-display font-bold text-xl text-slate-900 tabular-nums mt-1">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-3.5 sm:p-4 rounded-xl bg-white/75 border border-slate-200/80">
+            <div className="text-[11px] sm:text-xs text-slate-500">Dispatch Revenue</div>
+            <div className="font-display font-bold text-lg sm:text-xl text-slate-900 tabular-nums mt-1">
               {formatCurrency(kpis.totalRevenue, sym)}
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-white/75 border border-slate-200/80">
-            <div className="text-xs text-slate-500">Cost of Dispatched Goods</div>
-            <div className="font-display font-bold text-xl text-slate-900 tabular-nums mt-1">
+          <div className="p-3.5 sm:p-4 rounded-xl bg-white/75 border border-slate-200/80">
+            <div className="text-[11px] sm:text-xs text-slate-500">Dispatched COGS</div>
+            <div className="font-display font-bold text-lg sm:text-xl text-slate-900 tabular-nums mt-1">
               {formatCurrency(kpis.totalCostOfGoodsSold, sym)}
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-white/75 border border-slate-200/80">
-            <div className="text-xs text-slate-500">Realized Gross Profit ({kpis.grossMarginPercent}%)</div>
-            <div className="font-display font-bold text-xl text-teal-700 tabular-nums mt-1">
+          <div className="p-3.5 sm:p-4 rounded-xl bg-white/75 border border-slate-200/80">
+            <div className="text-[11px] sm:text-xs text-slate-500">
+              Gross Profit ({kpis.grossMarginPercent}%)
+            </div>
+            <div className="font-display font-bold text-lg sm:text-xl text-teal-700 tabular-nums mt-1">
               {formatCurrency(kpis.grossProfit, sym)}
             </div>
           </div>
-          <div className="p-4 rounded-xl bg-white/75 border border-slate-200/80">
-            <div className="text-xs text-slate-500">Molding Batches · Wastage</div>
-            <div className="font-display font-bold text-xl text-[#16324f] tabular-nums mt-1">
-              {productionTotals.totalProduced.toLocaleString()} Units · {productionTotals.totalScrap} Kg Scrap
+          <div className="p-3.5 sm:p-4 rounded-xl bg-white/75 border border-slate-200/80">
+            <div className="text-[11px] sm:text-xs text-slate-500">Molding · Wastage</div>
+            <div className="font-display font-bold text-base sm:text-xl text-[#16324f] tabular-nums mt-1">
+              {productionTotals.totalProduced.toLocaleString()} u · {productionTotals.totalScrap} Kg
             </div>
           </div>
         </div>
       </div>
 
       {/* Category Valuation & Top Selling */}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 sm:gap-6">
         <div className="glass-panel rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200/75">
+          <div className="px-4 sm:px-6 py-4 border-b border-slate-200/75">
             <h3 className="font-display font-semibold text-base text-slate-900">
               Stock Valuation by Category (Raw vs. Finished)
             </h3>
           </div>
-          <div className="overflow-x-auto">
+
+          <div className="md:hidden divide-y divide-slate-200/70">
+            {categoryBreakdown.map((cat) => (
+              <div key={cat.category} className="p-4 flex items-center justify-between gap-3 bg-white/40">
+                <div className="min-w-0">
+                  <div className="font-medium text-sm text-slate-900 truncate">{cat.category}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {cat.itemType === 'raw_material' ? 'Raw Material' : 'Finished Good'} · {cat.skus} SKUs · {cat.units.toLocaleString()} u
+                  </div>
+                </div>
+                <div className="text-right font-mono-num shrink-0">
+                  <div className="text-xs font-semibold text-slate-900">
+                    {cat.sellValue > 0 ? formatCurrency(cat.sellValue, sym) : 'Internal Resin'}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Cost: {formatCurrency(cat.costValue, sym)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                  <th className="text-left font-medium px-6 py-3">Category · Type</th>
-                  <th className="text-right font-medium px-4 py-3">Stock Qty</th>
-                  <th className="text-right font-medium px-4 py-3">Cost Value</th>
-                  <th className="text-right font-medium px-6 py-3">Selling Value</th>
+                  <th className="text-left font-medium px-5 py-3">Category · Type</th>
+                  <th className="text-right font-medium px-3 py-3">Stock Qty</th>
+                  <th className="text-right font-medium px-3 py-3">Cost Value</th>
+                  <th className="text-right font-medium px-5 py-3">Selling Value</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/60">
                 {categoryBreakdown.map((cat) => (
                   <tr key={cat.category} className="hover:bg-white/60">
-                    <td className="px-6 py-3">
+                    <td className="px-5 py-3">
                       <div className="font-medium text-slate-900">{cat.category}</div>
                       <div className="text-xs text-slate-500">
                         {cat.itemType === 'raw_material' ? 'Raw Material' : 'Finished Good'} · {cat.skus} SKUs
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono-num text-slate-700">
+                    <td className="px-3 py-3 text-right font-mono-num text-slate-700 whitespace-nowrap">
                       {cat.units.toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right font-mono-num text-slate-600">
+                    <td className="px-3 py-3 text-right font-mono-num text-slate-600 whitespace-nowrap">
                       {formatCurrency(cat.costValue, sym)}
                     </td>
-                    <td className="px-6 py-3 text-right font-mono-num font-semibold text-slate-900">
+                    <td className="px-5 py-3 text-right font-mono-num font-semibold text-slate-900 whitespace-nowrap">
                       {cat.sellValue > 0 ? formatCurrency(cat.sellValue, sym) : 'Internal Resin'}
                     </td>
                   </tr>
@@ -242,7 +266,7 @@ export function ReportsView() {
         </div>
 
         <div className="glass-panel rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200/75">
+          <div className="px-4 sm:px-6 py-4 border-b border-slate-200/75">
             <h3 className="font-display font-semibold text-base text-slate-900">
               Top Dispatched Plastic Products (SAR Margin)
             </h3>
@@ -252,43 +276,66 @@ export function ReportsView() {
               Issue delivery notes to view finished product dispatch revenue and margin.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                    <th className="text-left font-medium px-6 py-3">Finished Product</th>
-                    <th className="text-right font-medium px-4 py-3">Dispatched</th>
-                    <th className="text-right font-medium px-4 py-3">Revenue</th>
-                    <th className="text-right font-medium px-6 py-3">Profit</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60">
-                  {topSellingProducts.map((item) => (
-                    <tr key={item.sku} className="hover:bg-white/60">
-                      <td className="px-6 py-3">
-                        <div className="font-medium text-slate-900">{item.name}</div>
-                        <div className="text-xs text-slate-500 font-mono-num">{item.sku}</div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono-num text-slate-700">
-                        {item.qtySold}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono-num text-slate-900 font-medium">
+            <>
+              <div className="md:hidden divide-y divide-slate-200/70">
+                {topSellingProducts.map((item) => (
+                  <div key={item.sku} className="p-4 flex items-center justify-between gap-3 bg-white/40">
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm text-slate-900 truncate">{item.name}</div>
+                      <div className="text-[11px] text-slate-500 font-mono-num mt-0.5">
+                        {item.sku} · Dispatched: {item.qtySold}
+                      </div>
+                    </div>
+                    <div className="text-right font-mono-num shrink-0">
+                      <div className="text-xs font-semibold text-slate-900">
                         {formatCurrency(item.revenue, sym)}
-                      </td>
-                      <td className="px-6 py-3 text-right font-mono-num font-semibold text-teal-700">
-                        {formatCurrency(item.profit, sym)}
-                      </td>
+                      </div>
+                      <div className="text-[11px] font-semibold text-teal-700">
+                        +{formatCurrency(item.profit, sym)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
+                      <th className="text-left font-medium px-5 py-3">Finished Product</th>
+                      <th className="text-right font-medium px-3 py-3">Dispatched</th>
+                      <th className="text-right font-medium px-3 py-3">Revenue</th>
+                      <th className="text-right font-medium px-5 py-3">Profit</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60">
+                    {topSellingProducts.map((item) => (
+                      <tr key={item.sku} className="hover:bg-white/60">
+                        <td className="px-5 py-3">
+                          <div className="font-medium text-slate-900">{item.name}</div>
+                          <div className="text-xs text-slate-500 font-mono-num">{item.sku}</div>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num text-slate-700 whitespace-nowrap">
+                          {item.qtySold}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num text-slate-900 font-medium whitespace-nowrap">
+                          {formatCurrency(item.revenue, sym)}
+                        </td>
+                        <td className="px-5 py-3 text-right font-mono-num font-semibold text-teal-700 whitespace-nowrap">
+                          {formatCurrency(item.profit, sym)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>
 
       {/* One-Click Backup & Restore Card */}
-      <div className="glass-panel rounded-2xl p-6 space-y-4">
+      <div className="glass-panel rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-display font-bold text-base text-slate-900">
@@ -298,22 +345,22 @@ export function ReportsView() {
               Download complete JSON snapshots (products, batches, audit ledger, SAR invoices, contacts) or restore any time.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={handleExportJsonBackup}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium cursor-pointer"
+              className="flex-1 sm:flex-none min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-teal-300" />
-              Export Full Backup (JSON)
+              Export Full Backup
             </button>
             <button
               type="button"
               onClick={handleExportCatalogCsv}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
+              className="flex-1 sm:flex-none min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Export Catalog (CSV)
+              Export Catalog CSV
             </button>
           </div>
         </div>
@@ -328,7 +375,7 @@ export function ReportsView() {
             accept=".json,application/json"
             onChange={handleRestoreJson}
             aria-label="Restore JSON factory backup"
-            className="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-slate-200 file:text-xs file:font-medium file:bg-white file:text-slate-700 hover:file:bg-slate-100"
+            className="w-full sm:w-auto text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border file:border-slate-200 file:text-xs file:font-medium file:bg-white file:text-slate-700 hover:file:bg-slate-100"
           />
         </div>
       </div>

@@ -190,36 +190,36 @@ export function QuickAddProductModal() {
   return (
     <AnimatePresence>
       {isQuickAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 no-print">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 no-print">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
+            transition={{ duration: 0.12 }}
             onClick={closeQuickAdd}
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/40"
           />
 
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-product-modal-title"
-            initial={{ opacity: 0, scale: 0.97, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 10 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 w-full max-w-2xl rounded-2xl bg-white/95 backdrop-blur-xl border border-white shadow-2xl overflow-hidden"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            className="relative z-10 w-full max-w-2xl rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/80">
-              <div>
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200/80">
+              <div className="min-w-0">
                 <h2
                   id="quick-product-modal-title"
-                  className="font-display font-bold text-lg text-slate-900"
+                  className="font-display font-bold text-base sm:text-lg text-slate-900 truncate"
                 >
                   {editingProduct ? 'Edit Factory Catalog Item' : 'Quick Entry — Factory Item'}
                 </h2>
                 {!editingProduct && (
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">
                     {draftRestored
                       ? 'Draft restored from auto-save'
                       : 'Raw Materials & Finished Plastic Goods auto-save while typing'}
@@ -227,29 +227,29 @@ export function QuickAddProductModal() {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 {!editingProduct && (form.name || form.costPrice || form.sellingPrice) && (
                   <button
                     type="button"
                     onClick={handleDiscardDraft}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Discard Draft
+                    <span className="hidden sm:inline">Discard Draft</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={closeQuickAdd}
                   aria-label="Close item modal"
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 max-h-[82dvh] overflow-y-auto pb-safe">
               {error && (
                 <div
                   role="alert"
@@ -264,33 +264,35 @@ export function QuickAddProductModal() {
                 <span className="block text-xs font-medium text-slate-700 mb-1.5">
                   Item Classification
                 </span>
-                <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                <div className="grid grid-cols-2 gap-1.5 sm:gap-2 p-1 bg-slate-100 rounded-xl">
                   <button
                     type="button"
                     onClick={() => handleTypeSwitch('finished_good')}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       form.itemType === 'finished_good'
                         ? 'bg-[#16324f] text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Finished Plastic Good (Crates, Cans, Chairs...)
+                    <span className="sm:hidden">Finished Good</span>
+                    <span className="hidden sm:inline">Finished Plastic Good (Crates, Cans...)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTypeSwitch('raw_material')}
-                    className={`py-2 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] py-2 px-2.5 sm:px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                       form.itemType === 'raw_material'
                         ? 'bg-teal-700 text-white shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Raw Material (HDPE, PP Granules, Color...)
+                    <span className="sm:hidden">Raw Material</span>
+                    <span className="hidden sm:inline">Raw Material (HDPE, PP Granules...)</span>
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 sm:gap-4">
                 <div>
                   <label htmlFor="prod-sku" className="block text-xs font-medium text-slate-700 mb-1">
                     Item Code / SKU *
@@ -301,7 +303,7 @@ export function QuickAddProductModal() {
                     value={form.sku}
                     onChange={(e) => handleFieldChange('sku', e.target.value)}
                     placeholder="FG-CRT-106"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                   />
                 </div>
                 <div>
@@ -314,7 +316,7 @@ export function QuickAddProductModal() {
                     value={form.moldNo}
                     onChange={(e) => handleFieldChange('moldNo', e.target.value)}
                     placeholder={form.itemType === 'raw_material' ? 'N/A' : 'MLD-204'}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -331,12 +333,12 @@ export function QuickAddProductModal() {
                         ? 'e.g., HDPE Blow Molding Granules'
                         : 'e.g., Heavy-Duty Plastic Crate 40L'
                     }
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 sm:gap-4">
                 <div>
                   <label htmlFor="prod-category" className="block text-xs font-medium text-slate-700 mb-1">
                     Category
@@ -348,7 +350,7 @@ export function QuickAddProductModal() {
                     value={form.category}
                     onChange={(e) => handleFieldChange('category', e.target.value)}
                     placeholder="Molded Crates"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                   <datalist id="operix-category-list">
                     {CATEGORY_SUGGESTIONS.map((c) => (
@@ -367,7 +369,7 @@ export function QuickAddProductModal() {
                     value={form.materialGrade}
                     onChange={(e) => handleFieldChange('materialGrade', e.target.value)}
                     placeholder="HDPE Virgin / Blue"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
@@ -384,13 +386,13 @@ export function QuickAddProductModal() {
                       value={form.unitWeight}
                       onChange={(e) => handleFieldChange('unitWeight', e.target.value)}
                       placeholder="950"
-                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                      className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                     />
                     <select
                       aria-label="Weight Unit"
                       value={form.weightUnit}
                       onChange={(e) => handleFieldChange('weightUnit', e.target.value as WeightUnit)}
-                      className="h-10 px-2 rounded-xl border border-slate-200 bg-white text-xs font-medium"
+                      className="h-10 px-2 rounded-xl border border-slate-200 bg-white text-sm sm:text-xs font-medium"
                     >
                       <option value="g">g</option>
                       <option value="kg">kg</option>
@@ -406,7 +408,7 @@ export function QuickAddProductModal() {
                     id="prod-unit"
                     value={form.unit}
                     onChange={(e) => handleFieldChange('unit', e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   >
                     {Array.from(new Set([...unitChoices, form.unit].filter(Boolean))).map((u) => (
                       <option key={u} value={u}>
@@ -417,7 +419,7 @@ export function QuickAddProductModal() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
                 <div>
                   <label htmlFor="prod-cost" className="block text-xs font-medium text-slate-700 mb-1">
                     Cost Price ({state.settings.currencySymbol.trim()})
@@ -430,7 +432,7 @@ export function QuickAddProductModal() {
                     value={form.costPrice}
                     onChange={(e) => handleFieldChange('costPrice', e.target.value)}
                     placeholder="0.00"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
@@ -446,7 +448,7 @@ export function QuickAddProductModal() {
                     value={form.sellingPrice}
                     onChange={(e) => handleFieldChange('sellingPrice', e.target.value)}
                     placeholder="0.00"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
@@ -462,7 +464,7 @@ export function QuickAddProductModal() {
                     value={form.currentStock}
                     onChange={(e) => handleFieldChange('currentStock', e.target.value)}
                     placeholder="0"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
 
@@ -478,14 +480,14 @@ export function QuickAddProductModal() {
                     value={form.reorderLevel}
                     onChange={(e) => handleFieldChange('reorderLevel', e.target.value)}
                     placeholder="50"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 px-3.5 sm:px-4 py-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
                 <span className="text-slate-600">
-                  {form.itemType === 'raw_material' ? 'Resin / Material Stock Value:' : 'Estimated Unit Margin:'}{' '}
+                  {form.itemType === 'raw_material' ? 'Resin Stock Value:' : 'Unit Margin:'}{' '}
                   <strong className="font-mono-num text-slate-900">
                     {form.itemType === 'raw_material'
                       ? formatCurrency(costNum * (Number(form.currentStock) || 0), state.settings.currencySymbol)
@@ -507,13 +509,13 @@ export function QuickAddProductModal() {
                 <button
                   type="button"
                   onClick={closeQuickAdd}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="min-h-[40px] px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-sm transition-colors cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-sm transition-colors cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   {editingProduct ? 'Save Changes' : 'Save Item'}

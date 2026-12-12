@@ -8,7 +8,7 @@ export function ToastContainer() {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0 no-print"
+      className="fixed bottom-[72px] lg:bottom-4 right-3 sm:right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0 no-print"
     >
       <AnimatePresence>
         {toasts.map((toast) => {

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -45,13 +45,14 @@ export function ProductsView() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const sym = state.settings.currencySymbol;
+  const deferredSearch = useDeferredValue(localSearch || globalSearch);
 
   const categories = useMemo(() => {
     const set = new Set(state.products.map((p) => p.category));
     return ['all', ...Array.from(set).sort()];
   }, [state.products]);
 
-  const combinedQuery = (localSearch || globalSearch).trim().toLowerCase();
+  const combinedQuery = deferredSearch.trim().toLowerCase();
 
   const filteredProducts = useMemo(() => {
     return state.products.filter((p) => {
@@ -115,13 +116,13 @@ export function ProductsView() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Toolbar */}
-      <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 flex-1">
+      <div className="glass-panel rounded-2xl p-3.5 sm:p-5 space-y-3">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1">
             {/* Dual-Type Filter */}
-            <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto">
+            <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto no-scrollbar">
               {(
                 [
                   { id: 'all', label: 'All Items' },
@@ -144,15 +145,15 @@ export function ProductsView() {
               ))}
             </div>
 
-            <div className="relative flex-1 min-w-[210px] max-w-sm">
+            <div className="relative flex-1 min-w-[180px] sm:min-w-[210px] max-w-sm">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={localSearch}
                 onChange={(e) => setLocalSearch(e.target.value)}
-                placeholder="Search SKU, Mold No, Grade, Name..."
+                placeholder="Search SKU, Mold No, Grade..."
                 aria-label="Filter catalog items"
-                className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white/90 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white/90 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/30"
               />
             </div>
 
@@ -169,7 +170,7 @@ export function ProductsView() {
               ))}
             </select>
 
-            <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto">
+            <div className="flex items-center gap-1 p-1 bg-slate-100/90 rounded-xl overflow-x-auto no-scrollbar">
               {(
                 [
                   { id: 'all', label: 'All Stock' },
@@ -194,14 +195,14 @@ export function ProductsView() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setIsImportOpen(true);
                 setImportErrors([]);
               }}
-              className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white/90 hover:bg-white text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 bg-white/90 hover:bg-white text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               Import CSV
@@ -209,7 +210,7 @@ export function ProductsView() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border border-slate-200 bg-white/90 hover:bg-white text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-slate-200 bg-white/90 hover:bg-white text-slate-700 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -217,7 +218,7 @@ export function ProductsView() {
             <button
               type="button"
               onClick={() => openQuickAdd(null)}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-xs font-medium shadow-xs transition-colors whitespace-nowrap cursor-pointer ml-auto sm:ml-0"
             >
               <Plus className="w-3.5 h-3.5 text-teal-300" />
               New Item
@@ -226,9 +227,9 @@ export function ProductsView() {
         </div>
       </div>
 
-      {/* Catalog Table */}
+      {/* Catalog Card List (Mobile) + Table (Tablet/Laptop) */}
       <div className="glass-panel rounded-2xl overflow-hidden">
-        <div className="px-6 py-3.5 border-b border-slate-200/75 flex items-center justify-between text-xs text-slate-500">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200/75 flex items-center justify-between text-xs text-slate-500">
           <span>
             Showing <strong className="text-slate-900 font-mono-num">{filteredProducts.length}</strong>{' '}
             of <strong className="text-slate-900 font-mono-num">{state.products.length}</strong> factory items
@@ -243,7 +244,7 @@ export function ProductsView() {
         </div>
 
         {filteredProducts.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
+          <div className="p-10 text-center space-y-3">
             <p className="text-sm font-medium text-slate-800">No items match your current filter.</p>
             <p className="text-xs text-slate-500">
               Adjust your search or add a Raw Material / Finished Good to the catalog.
@@ -258,112 +259,206 @@ export function ProductsView() {
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                  <th className="text-left font-medium px-6 py-3">Item · SKU / Mold</th>
-                  <th className="text-left font-medium px-4 py-3">Type · Grade / Color</th>
-                  <th className="text-right font-medium px-4 py-3">Weight</th>
-                  <th className="text-right font-medium px-4 py-3">Cost</th>
-                  <th className="text-right font-medium px-4 py-3">Selling</th>
-                  <th className="text-right font-medium px-4 py-3">Stock</th>
-                  <th className="text-left font-medium px-4 py-3">Status</th>
-                  <th className="text-right font-medium px-6 py-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/60">
-                {filteredProducts.map((product) => {
-                  const status = getStockStatus(product);
-                  return (
-                    <tr key={product.id} className="hover:bg-white/70 transition-colors">
-                      <td className="px-6 py-3.5">
-                        <div className="font-medium text-slate-900">{product.name}</div>
+          <>
+            {/* Mobile Card List */}
+            <div className="md:hidden divide-y divide-slate-200/70">
+              {filteredProducts.map((product) => {
+                const status = getStockStatus(product);
+                return (
+                  <div key={product.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-sm text-slate-900">{product.name}</div>
                         <div className="text-xs text-slate-500 font-mono-num mt-0.5">
                           {product.sku}
-                          {product.moldNo ? ` · Mold: ${product.moldNo}` : ''}
+                          {product.moldNo ? ` · ${product.moldNo}` : ''}
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-xs">
-                        <div className="font-medium text-slate-800">
-                          <span className={product.itemType === 'raw_material' ? 'text-teal-700' : 'text-[#16324f]'}>
-                            {product.itemType === 'raw_material' ? 'Raw Material' : 'Finished Good'}
-                          </span>
-                          <span aria-hidden="true" className="mx-1.5 text-slate-300">·</span>
-                          <span className="text-slate-600">{product.category}</span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-mono-num font-bold text-sm text-slate-900">
+                          {product.currentStock} {product.unit}
                         </div>
-                        <div className="text-slate-500 mt-0.5">{product.materialGrade}</div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono-num text-xs text-slate-600 whitespace-nowrap">
-                        {product.unitWeight > 0 ? `${product.unitWeight} ${product.weightUnit}` : '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono-num text-slate-600 whitespace-nowrap">
-                        {formatCurrency(product.costPrice, sym)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono-num font-medium text-slate-900 whitespace-nowrap">
-                        {product.itemType === 'raw_material' && product.sellingPrice === 0
-                          ? 'Internal Use'
-                          : formatCurrency(product.sellingPrice, sym)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono-num font-semibold text-slate-900 whitespace-nowrap">
-                        <div>{product.currentStock} {product.unit}</div>
-                        <div className="text-[11px] font-normal text-slate-400">
-                          Min: {product.reorderLevel}
+                        <div className="text-[11px] font-mono-num text-slate-400">
+                          Min {product.reorderLevel}
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5">
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-600">
+                        <span className={product.itemType === 'raw_material' ? 'font-medium text-teal-700' : 'font-medium text-[#16324f]'}>
+                          {product.itemType === 'raw_material' ? 'Raw Material' : 'Finished'}
+                        </span>
+                        {' · '}
+                        {product.materialGrade || product.category}
+                      </span>
+                      <span className="font-mono-num text-slate-700">
+                        Cost {formatCurrency(product.costPrice, sym)}
+                        {product.sellingPrice > 0 ? ` · Sell ${formatCurrency(product.sellingPrice, sym)}` : ''}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <div>
                         {status === 'in_stock' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-teal-700">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             {getStockStatusLabel(status)}
                           </span>
                         )}
                         {status === 'low_stock' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
                             <AlertTriangle className="w-3.5 h-3.5" />
                             {getStockStatusLabel(status)}
                           </span>
                         )}
                         {status === 'out_of_stock' && (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-rose-700">
                             <XCircle className="w-3.5 h-3.5" />
                             {getStockStatusLabel(status)}
                           </span>
                         )}
-                      </td>
-                      <td className="px-6 py-3.5 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setQuickRestockProductId(product.id)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-teal-700 hover:bg-teal-50 transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            {product.itemType === 'raw_material' ? 'GRN' : 'Restock'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openQuickAdd(product)}
-                            aria-label={`Edit ${product.name}`}
-                            className="p-2 rounded-lg text-slate-500 hover:text-[#16324f] hover:bg-slate-100 transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDelete(product)}
-                            aria-label={`Delete ${product.name}`}
-                            className="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setQuickRestockProductId(product.id)}
+                          className="min-h-[38px] px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 text-xs font-semibold hover:bg-teal-100 whitespace-nowrap"
+                        >
+                          {product.itemType === 'raw_material' ? 'GRN' : 'Restock'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openQuickAdd(product)}
+                          aria-label={`Edit ${product.name}`}
+                          className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-[#16324f]"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(product)}
+                          aria-label={`Delete ${product.name}`}
+                          className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:text-rose-700"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Laptop / Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
+                    <th className="text-left font-medium px-5 py-3">Item · SKU / Mold</th>
+                    <th className="text-left font-medium px-3 py-3">Type · Grade / Color</th>
+                    <th className="text-right font-medium px-3 py-3 hidden xl:table-cell">Weight</th>
+                    <th className="text-right font-medium px-3 py-3">Cost</th>
+                    <th className="text-right font-medium px-3 py-3">Selling</th>
+                    <th className="text-right font-medium px-3 py-3">Stock</th>
+                    <th className="text-left font-medium px-3 py-3">Status</th>
+                    <th className="text-right font-medium px-5 py-3">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60">
+                  {filteredProducts.map((product) => {
+                    const status = getStockStatus(product);
+                    return (
+                      <tr key={product.id} className="hover:bg-white/70 transition-colors">
+                        <td className="px-5 py-3">
+                          <div className="font-medium text-slate-900">{product.name}</div>
+                          <div className="text-xs text-slate-500 font-mono-num mt-0.5">
+                            {product.sku}
+                            {product.moldNo ? ` · Mold: ${product.moldNo}` : ''}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-xs">
+                          <div className="font-medium text-slate-800">
+                            <span className={product.itemType === 'raw_material' ? 'text-teal-700' : 'text-[#16324f]'}>
+                              {product.itemType === 'raw_material' ? 'Raw Material' : 'Finished Good'}
+                            </span>
+                            <span aria-hidden="true" className="mx-1.5 text-slate-300">·</span>
+                            <span className="text-slate-600">{product.category}</span>
+                          </div>
+                          <div className="text-slate-500 mt-0.5">{product.materialGrade}</div>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num text-xs text-slate-600 whitespace-nowrap hidden xl:table-cell">
+                          {product.unitWeight > 0 ? `${product.unitWeight} ${product.weightUnit}` : '—'}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num text-slate-600 whitespace-nowrap">
+                          {formatCurrency(product.costPrice, sym)}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num font-medium text-slate-900 whitespace-nowrap">
+                          {product.itemType === 'raw_material' && product.sellingPrice === 0
+                            ? 'Internal Use'
+                            : formatCurrency(product.sellingPrice, sym)}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num font-semibold text-slate-900 whitespace-nowrap">
+                          <div>{product.currentStock} {product.unit}</div>
+                          <div className="text-[11px] font-normal text-slate-400">
+                            Min: {product.reorderLevel}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          {status === 'in_stock' && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 whitespace-nowrap">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              {getStockStatusLabel(status)}
+                            </span>
+                          )}
+                          {status === 'low_stock' && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 whitespace-nowrap">
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              {getStockStatusLabel(status)}
+                            </span>
+                          )}
+                          {status === 'out_of_stock' && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 whitespace-nowrap">
+                              <XCircle className="w-3.5 h-3.5" />
+                              {getStockStatusLabel(status)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setQuickRestockProductId(product.id)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-teal-700 hover:bg-teal-50 transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              {product.itemType === 'raw_material' ? 'GRN' : 'Restock'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openQuickAdd(product)}
+                              aria-label={`Edit ${product.name}`}
+                              className="p-2 rounded-lg text-slate-500 hover:text-[#16324f] hover:bg-slate-100 transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDelete(product)}
+                              aria-label={`Delete ${product.name}`}
+                              className="p-2 rounded-lg text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

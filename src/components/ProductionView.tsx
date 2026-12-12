@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Download, Factory, Layers, Recycle } from 'lucide-react';
 import { useErp } from '../context/ErpContext';
 import type { ShiftType } from '../types/erp';
@@ -8,6 +8,7 @@ import { formatCurrency } from '../utils/erpLogic';
 export function ProductionView() {
   const { state, kpis, globalSearch, recordProduction, notify } = useErp();
   const sym = state.settings.currencySymbol;
+  const deferredSearch = useDeferredValue(globalSearch);
 
   const rawMaterials = useMemo(
     () => state.products.filter((p) => p.itemType === 'raw_material'),
@@ -56,7 +57,7 @@ export function ProductionView() {
   );
 
   const filteredBatches = useMemo(() => {
-    const q = globalSearch.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     const list = state.productionBatches || [];
     if (!q) return list;
     return list.filter(
@@ -68,7 +69,7 @@ export function ProductionView() {
         b.rawMaterialName.toLowerCase().includes(q) ||
         b.finishedProductName.toLowerCase().includes(q)
     );
-  }, [globalSearch, state.productionBatches]);
+  }, [deferredSearch, state.productionBatches]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,13 +147,13 @@ export function ProductionView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Factory Production Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs text-slate-500">Today&apos;s Molded Output</div>
-            <div className="font-display font-bold text-2xl text-slate-900 tabular-nums mt-1">
+            <div className="font-display font-bold text-xl sm:text-2xl text-slate-900 tabular-nums mt-1">
               {kpis.todayProductionUnits.toLocaleString()} Units
             </div>
           </div>
@@ -163,7 +164,7 @@ export function ProductionView() {
         <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs text-slate-500">Today&apos;s Polymer Consumed</div>
-            <div className="font-display font-bold text-2xl text-teal-700 tabular-nums mt-1">
+            <div className="font-display font-bold text-xl sm:text-2xl text-teal-700 tabular-nums mt-1">
               {kpis.todayRawConsumedKg.toLocaleString()} Kg
             </div>
           </div>
@@ -174,7 +175,7 @@ export function ProductionView() {
         <div className="glass-panel rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
           <div>
             <div className="text-xs text-slate-500">Total Logged Wastage / Scrap</div>
-            <div className="font-display font-bold text-2xl text-amber-700 tabular-nums mt-1">
+            <div className="font-display font-bold text-xl sm:text-2xl text-amber-700 tabular-nums mt-1">
               {Math.round(totalWastageAllTime * 10) / 10} Kg
             </div>
           </div>
@@ -184,11 +185,11 @@ export function ProductionView() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* Log Molding Batch Form */}
         <form
           onSubmit={handleSubmit}
-          className="xl:col-span-5 glass-panel rounded-2xl p-5 sm:p-6 space-y-4"
+          className="xl:col-span-5 glass-panel rounded-2xl p-4 sm:p-6 space-y-4"
         >
           <div>
             <h2 className="font-display font-bold text-base text-slate-900">
@@ -218,7 +219,7 @@ export function ProductionView() {
                 type="text"
                 value={batchNumber}
                 onChange={(e) => setBatchNumber(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num focus:outline-none focus:ring-2 focus:ring-teal-600/30"
               />
             </div>
 
@@ -230,7 +231,7 @@ export function ProductionView() {
                 id="prod-shift"
                 value={shift}
                 onChange={(e) => setShift(e.target.value as ShiftType)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
               >
                 <option value="Morning">Morning Shift</option>
                 <option value="Night">Night Shift</option>
@@ -247,7 +248,7 @@ export function ProductionView() {
                 value={machineNo}
                 onChange={(e) => setMachineNo(e.target.value)}
                 placeholder="INJ-M01"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num"
               />
             </div>
           </div>
@@ -262,7 +263,7 @@ export function ProductionView() {
                 type="text"
                 value={operatorName}
                 onChange={(e) => setOperatorName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
               />
             </div>
             <div>
@@ -274,7 +275,7 @@ export function ProductionView() {
                 type="text"
                 value={moldNo}
                 onChange={(e) => setMoldNo(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num"
               />
             </div>
           </div>
@@ -293,7 +294,7 @@ export function ProductionView() {
                   id="prod-raw-select"
                   value={selectedRaw?.id || ''}
                   onChange={(e) => setRawMaterialId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
                 >
                   {rawMaterials.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -313,7 +314,7 @@ export function ProductionView() {
                   step="any"
                   value={rawUsedQty}
                   onChange={(e) => setRawUsedQty(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num"
                 />
               </div>
             </div>
@@ -333,7 +334,7 @@ export function ProductionView() {
                   id="prod-fin-select"
                   value={selectedFinished?.id || ''}
                   onChange={(e) => setFinishedProductId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
                 >
                   {finishedGoods.map((f) => (
                     <option key={f.id} value={f.id}>
@@ -353,7 +354,7 @@ export function ProductionView() {
                   step="any"
                   value={producedQty}
                   onChange={(e) => setProducedQty(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num"
                 />
               </div>
             </div>
@@ -371,7 +372,7 @@ export function ProductionView() {
                 step="0.1"
                 value={wastageKg}
                 onChange={(e) => setWastageKg(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-mono-num"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm font-mono-num"
               />
             </div>
             <div className="sm:col-span-2">
@@ -384,7 +385,7 @@ export function ProductionView() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Cycle time, color mix, QC inspection"
-                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm"
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-base sm:text-sm"
               />
             </div>
           </div>
@@ -406,15 +407,15 @@ export function ProductionView() {
 
           <button
             type="submit"
-            className="w-full h-10 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
+            className="w-full h-11 rounded-xl bg-[#16324f] hover:bg-[#0f243a] text-white text-sm font-medium shadow-xs transition-colors cursor-pointer"
           >
             Record Molding Batch &amp; Update Stock
           </button>
         </form>
 
-        {/* Batch History Table */}
+        {/* Batch History (Mobile Cards + Laptop Table) */}
         <div className="xl:col-span-7 glass-panel rounded-2xl overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200/75 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display font-bold text-base text-slate-900">
                 Production &amp; Molding Batch History
@@ -426,7 +427,7 @@ export function ProductionView() {
             <button
               type="button"
               onClick={handleExportBatchesCsv}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Export CSV
@@ -438,65 +439,112 @@ export function ProductionView() {
               No production batches match your current search.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
-                    <th className="text-left font-medium px-6 py-3">Batch · Machine</th>
-                    <th className="text-left font-medium px-4 py-3">Raw Used</th>
-                    <th className="text-left font-medium px-4 py-3">Molded Output</th>
-                    <th className="text-right font-medium px-4 py-3">Scrap</th>
-                    <th className="text-left font-medium px-6 py-3">Shift · Operator</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60">
-                  {filteredBatches.map((batch) => (
-                    <tr key={batch.id} className="hover:bg-white/70 transition-colors">
-                      <td className="px-6 py-3.5 whitespace-nowrap">
-                        <div className="font-mono-num font-semibold text-slate-900">
+            <>
+              <div className="md:hidden divide-y divide-slate-200/70">
+                {filteredBatches.map((batch) => (
+                  <div key={batch.id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-mono-num font-bold text-sm text-slate-900">
                           {batch.batchNumber}
                         </div>
                         <div className="text-xs text-slate-500 font-mono-num">
-                          {batch.machineNo} · {batch.moldNo}
+                          {batch.machineNo} · {batch.moldNo} · {batch.shift} Shift
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="text-xs font-medium text-slate-800">
-                          {batch.rawMaterialName}
-                        </div>
-                        <div className="text-xs font-mono-num text-rose-700">
+                      </div>
+                      <span className="font-mono-num text-xs font-semibold text-amber-700">
+                        {batch.wastageKg} Kg scrap
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                      <div className="p-2 rounded-lg bg-rose-50/70 border border-rose-100">
+                        <div className="text-slate-600 truncate">{batch.rawMaterialName}</div>
+                        <div className="font-mono-num font-semibold text-rose-700 mt-0.5">
                           -{batch.rawUsedQty} {batch.rawMaterialUnit}
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="text-xs font-medium text-slate-900">
-                          {batch.finishedProductName}
-                        </div>
-                        <div className="text-xs font-mono-num font-semibold text-teal-700">
+                      </div>
+                      <div className="p-2 rounded-lg bg-teal-50/70 border border-teal-100">
+                        <div className="text-slate-800 truncate">{batch.finishedProductName}</div>
+                        <div className="font-mono-num font-semibold text-teal-700 mt-0.5">
                           +{batch.producedQty} {batch.finishedProductUnit}
                         </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono-num text-xs text-amber-700 whitespace-nowrap">
-                        {batch.wastageKg} Kg
-                      </td>
-                      <td className="px-6 py-3.5 text-xs text-slate-600">
-                        <div className="font-medium text-slate-800">
-                          {batch.shift} · {batch.operatorName}
-                        </div>
-                        <div className="text-slate-400 font-mono-num">
-                          {new Date(batch.timestamp).toLocaleString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </div>
-                      </td>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>Operator: {batch.operatorName}</span>
+                      <span className="font-mono-num">
+                        {new Date(batch.timestamp).toLocaleString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200/70 text-xs text-slate-500 bg-slate-50/60">
+                      <th className="text-left font-medium px-4 py-3">Batch · Machine</th>
+                      <th className="text-left font-medium px-3 py-3">Raw Used</th>
+                      <th className="text-left font-medium px-3 py-3">Molded Output</th>
+                      <th className="text-right font-medium px-3 py-3">Scrap</th>
+                      <th className="text-left font-medium px-4 py-3">Shift · Operator</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/60">
+                    {filteredBatches.map((batch) => (
+                      <tr key={batch.id} className="hover:bg-white/70 transition-colors">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="font-mono-num font-semibold text-slate-900">
+                            {batch.batchNumber}
+                          </div>
+                          <div className="text-xs text-slate-500 font-mono-num">
+                            {batch.machineNo} · {batch.moldNo}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="text-xs font-medium text-slate-800">
+                            {batch.rawMaterialName}
+                          </div>
+                          <div className="text-xs font-mono-num text-rose-700">
+                            -{batch.rawUsedQty} {batch.rawMaterialUnit}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <div className="text-xs font-medium text-slate-900">
+                            {batch.finishedProductName}
+                          </div>
+                          <div className="text-xs font-mono-num font-semibold text-teal-700">
+                            +{batch.producedQty} {batch.finishedProductUnit}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono-num text-xs text-amber-700 whitespace-nowrap">
+                          {batch.wastageKg} Kg
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600">
+                          <div className="font-medium text-slate-800">
+                            {batch.shift} · {batch.operatorName}
+                          </div>
+                          <div className="text-slate-400 font-mono-num">
+                            {new Date(batch.timestamp).toLocaleString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       </div>

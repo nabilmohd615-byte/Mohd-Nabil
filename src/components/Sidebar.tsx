@@ -13,6 +13,7 @@ import {
 import { useErp } from '../context/ErpContext';
 import type { NavSection } from '../types/erp';
 import { OperixSidebarBrand } from './OperixLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavItem {
   id: NavSection;
@@ -48,19 +49,19 @@ export function Sidebar({
 
   const navContent = (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-5 h-16 border-b border-slate-200/70 shrink-0">
+      <div className="flex items-center justify-between px-4 sm:px-5 h-14 lg:h-16 border-b border-slate-200/70 shrink-0">
         <OperixSidebarBrand companyName={state.settings.companyName} />
         <button
           type="button"
           onClick={onCloseMobile}
           aria-label="Close navigation menu"
-          className="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+          className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
         >
-          <X className="w-4 h-4" />
+          <X className="w-5 h-5" />
         </button>
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav aria-label="Main navigation" className="flex-1 px-3 py-3.5 space-y-1 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeSection === item.id;
@@ -77,9 +78,9 @@ export function Sidebar({
               type="button"
               onClick={() => handleSelect(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 whitespace-nowrap cursor-pointer ${
+              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 min-h-[42px] rounded-xl text-[13px] font-medium transition-colors duration-100 whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-[#16324f] text-white shadow-[0_4px_14px_rgba(22,50,79,0.28)]'
+                  ? 'bg-[#16324f] text-white shadow-[0_4px_14px_rgba(22,50,79,0.24)]'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
               }`}
             >
@@ -107,7 +108,11 @@ export function Sidebar({
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-200/70">
+      <div className="p-3.5 border-t border-slate-200/70 space-y-2.5">
+        <PWAInstallButton
+          variant="sidebar"
+          onOpenApkSettings={() => handleSelect('settings')}
+        />
         <div className="glass-surface rounded-xl p-3 text-xs text-slate-600 space-y-1.5">
           <div className="flex items-center justify-between gap-2 font-medium text-slate-800 whitespace-nowrap">
             <span>Finished Stock</span>
@@ -126,7 +131,7 @@ export function Sidebar({
 
   return (
     <>
-      <aside className="hidden lg:flex lg:flex-col lg:w-[272px] lg:shrink-0 glass-sidebar sticky top-0 h-screen z-20 no-print">
+      <aside className="hidden lg:flex lg:flex-col lg:w-[258px] xl:w-[264px] lg:shrink-0 glass-sidebar sticky top-0 h-screen z-20 no-print">
         {navContent}
       </aside>
 
@@ -136,9 +141,9 @@ export function Sidebar({
             type="button"
             aria-label="Close menu backdrop"
             onClick={onCloseMobile}
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-900/35"
           />
-          <aside className="relative w-72 max-w-[85vw] h-full glass-sidebar bg-white/95 shadow-2xl z-10 flex flex-col">
+          <aside className="relative w-72 max-w-[85vw] h-full bg-white shadow-2xl border-r border-slate-200 z-10 flex flex-col">
             {navContent}
           </aside>
         </div>

@@ -50,12 +50,13 @@ export function OperixTopRightLogo({
       onClick={onClick}
       aria-label={`Operix Brand Home (${companyName})`}
       title={`Operix — ${companyName}`}
-      className="group relative w-10 h-10 rounded-full overflow-hidden bg-white border-2 border-white shadow-[0_2px_12px_rgba(22,50,79,0.2)] ring-1 ring-slate-200/80 hover:ring-teal-600/60 transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer"
+      className="group relative w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden bg-white border-2 border-white shadow-[0_2px_12px_rgba(22,50,79,0.2)] ring-1 ring-slate-200/80 hover:ring-teal-600/60 transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 cursor-pointer"
     >
       {!imgError ? (
         <img
           src={OPERIX_BANNER_SRC}
           alt="Operix Corporate Logo"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
           className="w-full h-full object-cover object-[50%_24%] origin-[50%_24%] scale-[2.4] transition-transform duration-300 group-hover:scale-[2.55]"

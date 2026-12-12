@@ -26,18 +26,19 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-dvh flex items-center justify-center p-3.5 sm:p-6">
       <motion.div
-        initial={{ opacity: 0, y: 12, scale: 0.98 }}
+        initial={{ opacity: 0, y: 10, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-md glass-panel rounded-3xl overflow-hidden shadow-2xl"
       >
-        <div className="relative h-36 bg-white overflow-hidden border-b border-slate-200/75">
+        <div className="relative h-32 sm:h-36 bg-white overflow-hidden border-b border-slate-200/75">
           {!imgError ? (
             <img
               src={OPERIX_BANNER_SRC}
               alt="Operix Corporate Banner"
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
               className="w-full h-full object-contain object-center"
@@ -50,7 +51,7 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
           <div className="absolute inset-0 bg-gradient-to-t from-white/75 via-transparent to-transparent pointer-events-none" />
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-5">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-8 space-y-4 sm:space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-xs font-semibold text-teal-700">
@@ -106,13 +107,13 @@ export function LoginLockScreen({ onUnlock }: { onUnlock: () => void }) {
                 placeholder="Enter password"
                 autoComplete="current-password"
                 autoFocus
-                className="w-full h-11 px-3.5 pr-11 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 transition-all"
+                className="w-full h-11 px-3.5 pr-12 rounded-xl border border-slate-200 bg-white text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 transition-all"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 transition-colors"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 transition-colors"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
